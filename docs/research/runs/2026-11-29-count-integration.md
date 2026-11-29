@@ -1,0 +1,35 @@
+# 29 November 2026: independent event-count integration
+
+## Repository state and decision
+
+Read the latest local daily receipt, README, FlowJo review, roadmap/queue, research records, recent commits, open PRs and current CI. Verified origin `https://github.com/Drjackxiaoyuchen/aureka-flow.git`. Main is now `2794edd819d7bf8a5ca30b1df9e1f3e879e4e8ec` (PR #12 merged; five hosted checks successful). PR #10 is closed; drawing/copy #9, axes #11 and event-count #13 retain their recorded heads. The #13 head is still based on #11 and therefore includes the older drawing/Boolean lineage, while accepted main contains reviewed revision/deletion safeguards and three additional literal-numeric tests.
+
+Created isolated `codex/fcs-count-integration` directly from verified main. Ported only #13's ten-line decoded-value guard and its independently serialized regression fixtures; added one mixed-file native-batch check. This makes count validation reviewable without the pending drawing/axis changes and retains all accepted main files and safeguards. Preserve the original #13 branch/worktree, the original cloud checkout, and the primary/drawing/axes apps on 8879/8892/8894. Supersession and tested/published identities are recorded in the dated receipt after publication/checks; no automatic merge or app restart is part of this run.
+
+## Behavior and scope
+
+Before FlowKit sample construction, require the decoded scalar count to equal `$TOT × $PAR`. Mismatched declarations and partial event rows identify declared and decoded counts and require a complete re-export. Never repair counts by truncation, padding or metadata edits. Browser multi-file/ZIP intake reports rejected members while keeping valid ones. Native CLI/batch processing rejects invalid sources before creating result outputs. The new mixed batch has a valid first file and an invalid second file, exercising the all-input validation boundary rather than only the first-file failure case.
+
+The engine, server, UI, compensation and numerical preprocessing are byte-identical to accepted main. Existing literal channel identity/invalid numeric tests remain alongside the count checks. HEADER/TEXT-only inspection still reports declarations and does not assert DATA validity. Counts and exports remain full-event, hash-bound and in original source order.
+
+## Focused public scout
+
+Accessed 29 November 2026. No external model, code, input data or assets adopted.
+
+- [FlowIO 1.3.0 source](https://github.com/whitews/FlowIO/blob/d9f419ccd3e90f346286efba8066e9a10d9996c0/src/flowio/flowdata.py) / [BSD-3-Clause license](https://github.com/whitews/FlowIO/blob/d9f419ccd3e90f346286efba8066e9a10d9996c0/LICENSE): retain the pinned public DATA decoder and original Aureka boundary check. Current develop docs expose additional array/memmap APIs; those are not assumed to be the 1.3.0 contract. [Upstream issue #44](https://github.com/whitews/FlowIO/issues/44), updated 21 September 2026, reports last-bit preprocessing differences across numerical/platform implementations. That is source-reported evidence from another API/version path, not a reproduction or explanation of our FlowJo count discrepancy. Decision: retain cross-platform CI and existing numerical settings; no tolerance/gate tuning or dependency upgrade.
+- [ISAC FCS 3.1 normative reference](https://flowcytometry.smhs.gwu.edu/sites/g/files/zaskib311/files/2021-11/Data%20File%20Standard%20for%20Flow%20Cytometry(1).pdf), CC BY-SA 3.0: reviewed event/parameter definitions (2.2.8), required `$PAR`/`$TOT` declarations (3.2.18), and `$TOT` description. Decision: keep count declarations consistent with the actual decoded event list; no wider conformance or FCS 3.2 claim.
+- [Official BD FACSChorus 5.4 notice](https://www.bdbiosciences.com/content/dam/bdb/marketing-documents/support/FACSChorus-Product-Notice.pdf), NPM-4656 v1.0, August 2024; [FACSDiscover data job aid](https://www.bdbiosciences.com/content/dam/bdb/marketing-documents/discover-learn/training/data-management-job-aid.pdf), NPM-6380 v2.0, November 2025, vendor copyright. Reviewed text and document identifiers: selected export matrices can affect FCS/statistics in the named spectral workflow. Decision: extend the import guide to require model/software/export/matrix provenance; keep FACSDiscover evidence separate from FACSMelody/FACSChorus qualification. No direct instrument or CEF/imaging integration inferred.
+- A scoped Hugging Face FACSMelody fixture search did not surface a usable version-bound permitted reference in this run. The previously deferred Cytek spectral membership candidate was not reevaluated without new evidence. The OpenReadout FCS documentation surfaced as a future independent-reader/corpus lead; its artifact licenses, exact reader version and quantitative evaluation were not established here, so no dependency or compatibility assertion was adopted. A future comparison must inspect those primary artifacts first.
+
+## Validation
+
+- **436 Python tests and 351 subtests passed**, no skips. This is accepted main's 403 cases plus 33 count cases, rather than the older UI stack's test tree. The only warning is the existing Starlette TestClient deprecation.
+- Focused count + literal-identity suites: **50 cases passed**. Count coverage includes inconsistent/zero/large declarations, partial rows, 24 independently packed FCS 2.0/3.0/3.1 × endian × float/integer layouts, browser/native/CLI errors, valid member retention and CSV source order/hashes, plus the new valid-then-invalid native batch with no result directory. Generated encodings are not hardware validation.
+- Current CI's two Node suites and JavaScript syntax checks passed (also checked gating.js). Synthetic reference double-positive counts remain **501 / 7,357 / 15,795**. Workflow demo and dependency check passed.
+- Fresh frozen public LSRII replay: all five import/provenance/numerical checks pass; all nine rectangle diagnostics agree. **Only 5/14 stored FlowJo counts match; qualification remains false, expected exit 1.** No independent FlowJo membership masks, authentic FACSMelody/FACSChorus files or matched nonzero Diva statistics were obtained. This is not a new equivalence result.
+
+Logs are in ignored `exports/count-integration-checks/`; the current source-hash-bound public report is `validation/public-reference-count-integration-2026-11-29/qualification.json`. No UI files changed, so the affected browser contract was checked through upload/metadata/event export APIs, without disturbing active sessions. Full diff and preserved-core-file equality are reviewed before publication. Final hosted checks and identities are captured in the receipt/PR.
+
+## Next priority
+
+Review the independent count integration for normal merge. Resolve #9 against accepted revision/deletion safeguards, then integrate #11 separately while keeping the user's gate-and-children copy default and flexible axes. Obtain permitted exact-version BD fixtures and independent memberships/statistics. Named sample groups/per-sample overrides remain a later separate feature. Preserve current previews until the user requests an update.
