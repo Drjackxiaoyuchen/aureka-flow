@@ -24,6 +24,12 @@ The current app adds **Edit** beside each saved population and **Undo gate / Red
 
 [FlowJo Editing Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-gating/gw-gatechanging/) and [Graph Window undo/redo](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-overview/) were functional references, accessed 24 November 2026. Original Aureka implementation; no FlowJo source/assets copied. This is numeric editing, not FlowJo's full graphical handle/drag interface. It does not establish cross-software gate equivalence.
 
+## Drawing and independent copies, 1 December 2026
+
+The main-based integration adds an axis-aligned ellipse and a dedicated Freehand tool, plus **Copy** beside saved populations. A copy includes children by default, permits a destination parent, remaps internal Boolean references and is independently editable. A single undo/redo covers the whole branch. Existing dependency-aware deletion dialogs and strategy revision checks are retained; see the [drawing/copy guide](DRAWING_AND_COPY.md).
+
+FlowJo's [drawing documentation](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-gating/gw-gatedrawing/) also describes ellipse rotation, and its [clone gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/clone-gates/) synchronize subsequent edits. Aureka currently provides axis-aligned shapes and independent copies. No rotation, linked-clone synchronization or cross-software event equivalence is claimed. Functional references accessed 1 December 2026; no FlowJo code or assets copied.
+
 ## Useful future additions
 
 Boolean AND/OR/NOT of saved sibling populations is now implemented with nested references, editable operands, dependency-aware rename/delete/undo and full-event project/GatingML replay. See the [Boolean guide](BOOLEAN_GATES.md) for parent/denominator rules and limitations. [FlowJo Boolean Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/ws-boolean/) was a functional reference, accessed 25 November 2026; this does not claim FlowJo event-level agreement.
