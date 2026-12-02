@@ -338,3 +338,5 @@ th,td{padding:12px}
 
 #gate-delete-dialog{width:min(560px,92vw)}#gate-delete-dialog p{line-height:1.6}#gate-delete-list{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);padding:14px}#gate-delete-error{color:#ad2350}
 .plot-tools{flex-wrap:wrap;justify-content:flex-end}.plot-tools span{display:inline;font-size:9px}
+
+#copy-children{width:16px;height:16px;margin:0;flex:0 0 auto;accent-color:var(--primary)}

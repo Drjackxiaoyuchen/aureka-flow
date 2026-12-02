@@ -175,3 +175,41 @@ def test_long_child_names_get_unique_bounded_copy_names():
     second = engine.copy_gate('Cells', GateCopySpec(revision=engine.revision, name='Second'), uid)
     assert len(first['name_mapping'][name]) <= 80 and len(second['name_mapping'][name]) <= 80
     assert first['name_mapping'][name] != second['name_mapping'][name]
+
+
+def test_copy_and_dependent_delete_keep_revision_guard_and_atomic_history(monkeypatch):
+    monkeypatch.setattr(server, "sessions", SessionStore())
+    reference, ref_uid = branch()
+    source = reference.record(ref_uid)
+    with TestClient(server.app) as client:
+        uid = client.post('/api/upload', files=[('files', ('synthetic.fcs',
+            fcs_bytes(source.sample.get_events(source="raw"), ("X", "Y"))))]).json()['samples'][0]['id']
+        for gate in reference.gates:
+            response = client.post('/api/gates', params={"sample_id": uid}, json=gate.model_dump())
+            assert response.status_code == 200, response.text
+        reviewed_revision = client.get('/api/state').json()['gate_history']['revision']
+        copied = client.post('/api/gates/Cells/copy', params={"sample_id": uid},
+                             json={"revision": reviewed_revision, "name": "Reviewed"})
+        assert copied.status_code == 200, copied.text
+        names = copied.json()['name_mapping']
+        before = client.get('/api/state').json()
+        stale = client.delete('/api/gates/A', params={"revision": reviewed_revision})
+        assert stale.status_code == 422 and 'Refresh' in stale.text
+        after = client.get('/api/state').json()
+        assert after['gates'] == before['gates'] and after['gate_history'] == before['gate_history']
+        deleted = client.delete('/api/gates/A', params={"revision": after['gate_history']['revision']})
+        assert deleted.status_code == 200
+        assert set(deleted.json()['deleted']) == {'A', 'Both', 'Grandchild'}
+        remaining = {g['name'] for g in client.get('/api/state').json()['gates']}
+        assert set(names.values()) <= remaining  # internal references were remapped
+        assert not {'A', 'Both', 'Grandchild'} & remaining
+        for action, expected in [('undo', 10), ('undo', 5), ('redo', 10)]:
+            revision = client.get('/api/state').json()['gate_history']['revision']
+            response = client.post('/api/gate-history/'+action, json={"revision": revision})
+            assert response.status_code == 200, response.text
+            assert len(client.get('/api/state').json()['gates']) == expected
+        current = client.get('/api/state').json()
+        stale_copy = client.post('/api/gates/Cells/copy', params={"sample_id": uid},
+                                 json={"revision": reviewed_revision, "name": "Stale"})
+        assert stale_copy.status_code == 422 and 'Refresh' in stale_copy.text
+        assert client.get('/api/state').json()['gates'] == current['gates']

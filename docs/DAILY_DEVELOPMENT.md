@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Copy-dialog child-selection checkbox stays aligned at its intrinsic control size; HTTP regression covers copy, stale dependent-delete rejection and complete undo/redo. The [1 December follow-up](research/runs/2026-12-01-gate-copy-followup.md) records validation against accepted drawing/copy PR #15.
+
 - Ellipse and freehand drawing plus independent copying of a gate and all its hierarchical children by default. Preserve internal Boolean remapping, optional single-gate copy, destination-parent clipping and one-step undo/redo. Accepted deletion/revision safeguards and the newer FCS import fixes are retained; see the [drawing guide](DRAWING_AND_COPY.md) and [integration review](research/runs/2026-12-01-drawing-review.md).
 - Decoded FCS event counts must match `$TOT × $PAR` before sample construction; malformed declarations/partial rows fail explicitly in browser and native analysis. Independent integration on accepted main and mixed-batch output checks are recorded in the [29 November ledger](research/runs/2026-11-29-count-integration.md).
 

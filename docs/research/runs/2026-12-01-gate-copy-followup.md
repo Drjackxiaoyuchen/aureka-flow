@@ -1,0 +1,34 @@
+# 1 December 2026: copy-dialog alignment and API history follow-up
+
+## Current state and final scope
+
+Read the latest receipts, repository instructions/guides, roadmap, research/run ledger, recent commits and open PRs. Verified origin `https://github.com/Drjackxiaoyuchen/aureka-flow.git`. During an isolated review of old drawing/copy #9, a concurrent review merged **PR #15** as main `f998e5d2373cdc1424087d5fd65258e3e69ec9e9`. It already includes ellipse/freehand, branch copying, accepted revision/deletion safeguards and a numerical inverse-covariance guard. Preserve that implementation instead of replacing it with the earlier port.
+
+The broad local `codex/drawing-copy-integration` tree and published PR #16 are preserved as historical work and will be closed as superseded after this focused replacement is ready. The final branch **`codex/gate-copy-followup`** is directly based on current accepted main and carries only an unaddressed checkbox layout correction, stylesheet cache-key change, one HTTP integration regression and this durable record. No engine, API implementation, compensation, FCS import or existing test is removed or changed.
+
+## User-visible correction and HTTP reference
+
+Generic input sizing stretched the copy dialog's checkbox to approximately 411px, separating it from its label. Give only `#copy-children` a 16px width/height, zero margin and non-growing flex size. Use the existing purple theme, preserve the default checked **Include all child populations** choice, and refresh only the stylesheet cache key. A fresh browser read confirmed 16px dimensions and the checked option beside its label. This is a display correction with no change to copy membership or the user's branch-copy default.
+
+The added API test exercises the application boundary beyond the existing engine-only reference: copy a branch containing Boolean inputs and a grandchild; refuse a deletion confirmed against the earlier revision without modifying gates/history; delete the original input and its dependents with a fresh revision while retaining copied internal references; undo deletion, undo the complete copy, redo it; refuse a stale copy request. Existing independent gate definitions and denominator rules remain in force.
+
+## Primary sources and decisions
+
+Accessed 30 November–1 December 2026 as part of the continued review. The relevant [FlowJo drawing](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-gating/gw-gatedrawing/), [drag/drop](https://docs.flowjo.com/flowjo/faq/tech-dddragdrop/tech-dragdrop/) and [clone-gate](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/clone-gates/) documentation supplied functional references. Its linked clones synchronize edits; Aureka's Copy remains independent. No FlowJo assets/source adopted. The user's explicit copy-with-children default takes precedence over another product's selection behavior.
+
+The [current FlowKit EllipsoidGate docs](https://flowkit.readthedocs.io/en/latest/ellipsoid_gate.html) describe center, covariance and squared-distance arguments. The historical 1.2.3 docs URL was unavailable; inspected the installed **FlowKit 1.2.3** constructor and its distribution **BSD-3-Clause** license instead of assuming current docs changed the runtime. Numerical behavior and the extra inverse guard come from accepted #15 and are unchanged here. No dependency upgrade, copied upstream implementation or statistical-fit interpretation adopted.
+
+A scoped public Hugging Face manual-gating search yielded no adopted model or fixture with demonstrated benefit to this manual-copy review; prior Cytek candidates remain deferred without new evidence. Bioconductor ellipsoid APIs and public gating benchmark/paper search results remain future comparison leads, with their versions/licenses/evaluations requiring inspection before adoption. No model, dataset or external code downloaded. Exact-version BD exports and independent FlowJo event memberships remain separate evidence needs.
+
+## Validation and UI evidence
+
+- **452 Python tests and 351 subtests passed**, no skips: accepted main's 451 cases plus the new HTTP reference. The existing Starlette TestClient deprecation warning remains. Both Node suites passed. The final diff keeps every engine/server/import/session module byte-identical to accepted main, including the numerical inverse-covariance protection. Current CI syntax/example/workflow checks are recorded with publication.
+- Browser inspection of the earlier owned synthetic review drew an ellipse (18,622 binding-sample events) and a four-vertex polygon child (14,044), copied both using the checked child option, and verified complete undo/redo, deletion cancel/confirm and restoration. Original/copy masks agreed across all three deterministic samples after restoring the browser-downloaded project; binding-sample GatingML masks also matched. Those earlier results describe the common drawing implementation, not a new implementation of #15.
+- Repeated the affected UI check on **8897**, running the final main-based follow-up. Loaded the three practice files and restored that same four-definition, schema-5 project through the UI; the app confirmed matching source references and showed 18,622/14,044 original/copy counts. Opened Copy and confirmed its checked child option is 16px × 16px, aligned with the label. The final JPEG screenshot shows this exact follow-up tree. No private FCS/workspace was used. The underlying curved Freehand gesture was not replayed in this UI follow-up; existing Node pointer-handler tests passed.
+- Fresh frozen public LSRII qualification on this accepted numerical tree passes all five import/provenance/numerical checks and all nine rectangle diagnostics. **Only 5/14 stored FlowJo counts match; qualification remains false, expected exit 1.** No gate/tolerance tuning or authentic Melody/Chorus compatibility claim.
+
+Ignored local artifacts: `exports/gate-copy-followup-checks/`, `validation/public-reference-gate-copy-followup-2026-12-01/`, plus the previous synthetic UI project's ignored review artifacts. Final commit/tree identities, hosted CI, PR supersession and screenshot/preview pointers are in the dated receipt. Preserve primary and existing 8879/8892/8894 previews; the owned 8896 review is historical, and 8897 is the focused follow-up preview. Source checkouts and uncommitted work were not reset.
+
+## Next priority
+
+Review this focused follow-up normally; close redundant #16 after replacement checks, preserving its branch. Main already contains #15's drawing/copy behavior; reconcile old #9's state against that merged PR. Independently integrate axis-controls #11 onto current accepted main next, retaining the user's 8894 preview. Obtain permitted version-bound BD exports and independent memberships/statistics. Named sample groups/per-sample overrides remain later work.
