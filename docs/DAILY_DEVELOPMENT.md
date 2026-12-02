@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Independent X/Y display Min/Max, per-axis Auto and Zoom/Pan ported onto the accepted drawing/copy implementation, retaining the copy-checkbox follow-up. See the [axis guide](AXIS_CONTROLS.md) and [1 December integration record](research/runs/2026-12-01-axis-integration.md).
+
 - Copy-dialog child-selection checkbox stays aligned at its intrinsic control size; HTTP regression covers copy, stale dependent-delete rejection and complete undo/redo. The [1 December follow-up](research/runs/2026-12-01-gate-copy-followup.md) records validation against accepted drawing/copy PR #15.
 
 - Ellipse and freehand drawing plus independent copying of a gate and all its hierarchical children by default. Preserve internal Boolean remapping, optional single-gate copy, destination-parent clipping and one-step undo/redo. Accepted deletion/revision safeguards and the newer FCS import fixes are retained; see the [drawing guide](DRAWING_AND_COPY.md) and [integration review](research/runs/2026-12-01-drawing-review.md).
@@ -26,7 +28,7 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Next priorities
 
-The Boolean integration review includes an application deletion dialog, revision-bound confirmations and an explicit nonfinite NOT reference; see the [26 November record](research/runs/2026-11-26.md). The FCS identity changes from stacked [PR #10](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/10) were independently integrated on 28 November. Drawing/copy [PR #9](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/9) was independently reconciled with accepted main in the [1 December review](research/runs/2026-12-01-drawing-review.md), preserving deletion/revision guards and import fixes. Next, isolate and review [axis-controls PR #11](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/11) against current main; do not merge its old stacked import/Boolean ancestry or rebuild already completed drawing tools. Preserve original branch refs and user previews.
+The Boolean integration review includes an application deletion dialog, revision-bound confirmations and an explicit nonfinite NOT reference; see the [26 November record](research/runs/2026-11-26.md). The FCS identity changes from stacked [PR #10](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/10) were independently integrated on 28 November. Drawing/copy [PR #9](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/9) was independently reconciled with accepted main in the [1 December review](research/runs/2026-12-01-drawing-review.md), preserving deletion/revision guards and import fixes. The axis-only commit from [PR #11](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/11) is now isolated on top of accepted main plus the focused copy follow-up #17; review this integration without merging the old stacked import/Boolean ancestry. Preserve original branch refs and user previews.
 
 The event-count fix from stacked PR #13 was independently integrated through [PR #14](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/14); the older PR is superseded with its branch preserved. See the [29 November record](research/runs/2026-11-29-count-integration.md).
 

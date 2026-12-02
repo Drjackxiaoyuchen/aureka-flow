@@ -24,6 +24,12 @@ The current app adds **Edit** beside each saved population and **Undo gate / Red
 
 [FlowJo Editing Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-gating/gw-gatechanging/) and [Graph Window undo/redo](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-overview/) were functional references, accessed 24 November 2026. Original Aureka implementation; no FlowJo source/assets copied. This is numeric editing, not FlowJo's full graphical handle/drag interface. It does not establish cross-software gate equivalence.
 
+## Current drawing, copying and axes, 1 December 2026
+
+The accepted drawing workflow now includes ellipses, freehand polygons and independent gate-branch copying with children selected by default; see [Drawing and copying](DRAWING_AND_COPY.md). This branch adds independent X/Y display Min/Max, per-axis Auto and Zoom/Pan to that workflow; see [Axis controls](AXIS_CONTROLS.md) and the [integration record](research/runs/2026-12-01-axis-integration.md). Display windows use the chosen transformed coordinates and leave analytical gates and full-event statistics unchanged. This axis integration is under review and depends on the focused copy-checkbox follow-up #17.
+
+[FlowJo data transformation](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-transform-overview/) was a public functional reference, accessed 1 December 2026. Aureka uses its own interface and implementation. These additions do not implement every FlowJo scale, graphical editing tool or workspace convention and do not establish numerical equivalence.
+
 ## Useful future additions
 
 Boolean AND/OR/NOT of saved sibling populations is now implemented with nested references, editable operands, dependency-aware rename/delete/undo and full-event project/GatingML replay. See the [Boolean guide](BOOLEAN_GATES.md) for parent/denominator rules and limitations. [FlowJo Boolean Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/ws-boolean/) was a functional reference, accessed 25 November 2026; this does not claim FlowJo event-level agreement.
