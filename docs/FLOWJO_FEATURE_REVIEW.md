@@ -30,12 +30,16 @@ The accepted drawing workflow now includes ellipses, freehand polygons and indep
 
 [FlowJo data transformation](https://docs.flowjo.com/flowjo/graphs-and-gating/gw-transform-overview/) was a public functional reference, accessed 1 December 2026. Aureka uses its own interface and implementation. These additions do not implement every FlowJo scale, graphical editing tool or workspace convention and do not establish numerical equivalence.
 
+## Graphical saved-gate adjustment, 2 December 2026
+
+The saved-gate editor now provides **Adjust on plot** using the gate's parent and saved coordinate/compensation settings. Whole gates, rectangle/ellipse corners, polygon vertices and histogram endpoints can be dragged as local drafts; explicit Save recalculates full-event results in one undoable step. The numeric editor remains available for unbounded geometry. See the [editing guide](GRAPHICAL_GATE_EDITING.md) and [validation record](research/runs/2026-12-02-graphical-gate-editing.md). This branch builds on the pending axis integration #18 and copy follow-up #17.
+
 ## Useful future additions
 
 Boolean AND/OR/NOT of saved sibling populations is now implemented with nested references, editable operands, dependency-aware rename/delete/undo and full-event project/GatingML replay. See the [Boolean guide](BOOLEAN_GATES.md) for parent/denominator rules and limitations. [FlowJo Boolean Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/ws-boolean/) was a functional reference, accessed 25 November 2026; this does not claim FlowJo event-level agreement.
 
 1. **Extended Boolean workflows:** cross-parent combinations and optional generation of marker combinations need additional review and explicit scope rules.
 2. **Named sample groups and per-sample gate overrides:** useful when an experiment needs different scatter/QC strategies. Current gates are shared across the entire browser workspace.
-3. **Graphical saved-gate editing:** vertex/whole-gate dragging and explicit reparenting would complement the implemented numeric editor.
+3. **Graphical editing extensions:** vertex insertion/deletion, rotated ellipses, keyboard nudging and explicit reparenting would complement the implemented drag and numeric editors.
 
 These candidates remain unfinished. See the [user guide](TUTORIAL.md) for the features available now.

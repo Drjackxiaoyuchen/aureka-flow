@@ -4,7 +4,7 @@ const colors = ['#4200ac', '#6fc0a9', '#9270cf', '#3d328f', '#a6d7c8', '#b49ae2'
 const startup = new URLSearchParams(window.location.search);
 const state = {samples: [], gates: [], selected: startup.get('sample'), population: 'root', tab: 'explore',
   selection: null, tool: 'select', view: null, revision: 0, compareIds: new Set(), busy: 0, dirty: false};
-let gateDrawing, drawingInfo=null;
+let gateDrawing, gatePlotEditor, drawingInfo=null;
 const axisRanges=AurekaAxisRanges.create(),rangeBindings=new WeakMap();
 const drawingTools=[['box-tool','select'],['ellipse-tool','ellipse'],['lasso-tool','lasso'],['freehand-tool','freehand'],['zoom-tool','zoom'],['pan-tool','pan']];
 const fmt = v => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: 3});
@@ -364,7 +364,8 @@ function updateGateHistoryControls() {
 function openGateEdit(name) {
   const gate=state.gates.find(g=>g.name===name);if(!gate||state.busy)return;
   if(gate.kind==='boolean'){openBoolean(name);return;}
-  state.gateEdit={name,revision:state.gateHistory.revision};
+  resetGatePlot();
+  state.gateEdit={name,revision:state.gateHistory.revision,sampleId:state.selected};
   $('edit-gate-name').value=name;
   $('edit-gate-context').textContent=`Shared strategy · Parent: ${gate.parent==='root'?'All events':gate.parent} · ${gate.kind} · ${compensationLabel(gate.compensation)}. All compatible samples and descendants are recalculated.`;
   $('edit-gate-axes').textContent=[gate.x,gate.y].filter(Boolean).map((axis,i)=>`${i?'Y':'X'}: ${axis.channel} · ${axis.transform.kind} (T=${axis.transform.t}, M=${axis.transform.m}, W=${axis.transform.w}, A=${axis.transform.a})`).join('\n');
@@ -378,24 +379,74 @@ function openGateEdit(name) {
   $('edit-gate-error').textContent='';
   $('gate-edit-dialog').showModal();
 }
+function gateEditGeometry() {
+  const gate=state.gates.find(g=>g.name===state.gateEdit.name);
+  if(gate.kind==='polygon')return {kind:gate.kind,vertices:$('edit-vertices').value.trim().split(/\n/).map(line=>{
+    const pair=line.trim().split(/[,\s]+/).map(Number);
+    if(pair.length!==2||!pair.every(Number.isFinite))throw new Error('Enter one finite X, Y vertex pair per line.');
+    return pair;
+  })};
+  return {kind:gate.kind,bounds:['xmin','xmax','ymin','ymax'].map((key,i)=>{
+    if(gate.kind==='range'&&i>1)return null;
+    const input=$('edit-'+key),value=input.value;
+    if(input.validity.badInput)throw new Error('Gate boundaries must be finite numbers.');
+    if(value==='')return null;
+    if(!Number.isFinite(Number(value)))throw new Error('Gate boundaries must be finite numbers.');
+    return Number(value);
+  })};
+}
+function writeGateEditGeometry(geometry) {
+  if(geometry.kind==='polygon')$('edit-vertices').value=geometry.vertices.map(p=>p.join(', ')).join('\n');
+  else ['xmin','xmax','ymin','ymax'].forEach((key,i)=>$('edit-'+key).value=geometry.bounds[i]??'');
+  $('edit-gate-error').textContent='';
+}
+function resetGatePlot() {
+  gatePlotEditor?.clear();
+  if($('gate-edit-plot').layout)Plotly.purge('gate-edit-plot');
+  $('gate-edit-plot-panel').hidden=true;$('gate-edit-dialog').classList.remove('with-plot');
+}
+function syncGatePlotFields() {
+  if($('gate-edit-plot-panel').hidden)return;
+  try{gatePlotEditor.set(gateEditGeometry());$('edit-gate-error').textContent='';}
+  catch(error){gatePlotEditor.clear();$('edit-gate-error').textContent=error.message;}
+}
+async function showGatePlot() {
+  try {
+    const gate=state.gates.find(g=>g.name===state.gateEdit.name),geometry=gateEditGeometry();
+    if(!AurekaGateEditing.valid(geometry))throw new Error('Plot editing needs finite, ordered bounds or a non-collinear polygon. Use the numeric editor for unbounded gates.');
+    const range=AurekaGateEditing.isRange(geometry);
+    const spec={sample_id:state.gateEdit.sampleId,population:gate.parent,x:gate.x,y:range?null:gate.y,
+      compensation:gate.compensation,max_points:25000,...(range?{plot_type:'histogram',histogram_bins:128}:{})};
+    const view=await json('/api/view',spec),graph=$('gate-edit-plot');
+    const label=axis=>`${axis.channel} · ${axis.transform.kind==='linear'?'linear':axis.transform.kind+' transformed'}`;
+    const axis=title=>({title:{text:title},gridcolor:'#f0edf5',zerolinecolor:'#ded6eb',automargin:true});
+    const layout={font:{family:'-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif',size:11,color:'#77718b'},
+      margin:{l:68,r:20,t:30,b:60},paper_bgcolor:'#fff',plot_bgcolor:'#fff',showlegend:false,dragmode:'pan',
+      xaxis:axis(label(gate.x)),yaxis:axis(range?'Event count':label(gate.y))};
+    const trace=range?{type:'bar',x:view.histogram.edges.slice(0,-1).map((v,i)=>(v+view.histogram.edges[i+1])/2),
+      y:view.histogram.counts,marker:{color:'#6fc0a9'}}:
+      {type:'scattergl',mode:'markers',x:view.x,y:view.y,marker:{color:'#4200ac',size:3,opacity:.45},hoverinfo:'skip'};
+    // Include the original gate even when no parent events lie inside it.
+    const points=AurekaGateEditing.vertices(geometry);
+    for(const [i,key] of ['xaxis','yaxis'].entries()){
+      let min=Infinity,max=-Infinity;
+      for(const value of [...(i?trace.y:trace.x),...(!range||!i?points.map(p=>p[i]):[])])if(Number.isFinite(value)){min=Math.min(min,value);max=Math.max(max,value);}
+      const pad=(max-min||1)*.08;layout[key].range=[min-pad,max+pad];
+    }
+    $('gate-edit-plot-panel').hidden=false;$('gate-edit-dialog').classList.add('with-plot');
+    await Plotly.react(graph,[trace],layout,{responsive:true,displaylogo:false,scrollZoom:false,modeBarButtonsToRemove:['select2d','lasso2d','toImage']});
+    graph.removeAllListeners('plotly_relayout');graph.on('plotly_relayout',()=>gatePlotEditor.sync());
+    gatePlotEditor.set(gateEditGeometry());
+    const display=range?`${fmt(view.histogram.finite_count)} finite events · 128 bins`:`${fmt(view.display_count)} displayed / ${fmt(view.population_count)} parent events`;
+    $('gate-edit-plot-note').textContent=`Parent: ${gate.parent==='root'?'All events':gate.parent} · ${display}. Save to recalculate; Cancel discards the draft.`;
+    $('edit-gate-error').textContent='';
+  }catch(error){$('edit-gate-error').textContent=error.message;throw error;}
+}
 async function saveGateEdit() {
   const edit={revision:state.gateEdit.revision,name:$('edit-gate-name').value.trim()};
-  const gate=state.gates.find(g=>g.name===state.gateEdit.name);
   try {
-    if(gate.kind==='polygon') {
-      edit.vertices=$('edit-vertices').value.trim().split(/\n/).map(line=>{
-        const pair=line.trim().split(/[,\s]+/).map(Number);
-        if(pair.length!==2||!pair.every(Number.isFinite))throw new Error('Enter one finite X, Y vertex pair per line.');
-        return pair;
-      });
-    }else edit.bounds=['xmin','xmax','ymin','ymax'].map((key,i)=>{
-      if(gate.kind==='range'&&i>1)return null;
-      const value=$('edit-'+key).value;
-      if(value==='')return null;
-      if(!Number.isFinite(Number(value)))throw new Error('Gate boundaries must be finite numbers.');
-      return Number(value);
-    });
-    const result=await json(`/api/gates/${encodeURIComponent(state.gateEdit.name)}?sample_id=${encodeURIComponent(state.selected)}`,edit,'PUT');
+    const {kind,...geometry}=gateEditGeometry();Object.assign(edit,geometry);
+    const result=await json(`/api/gates/${encodeURIComponent(state.gateEdit.name)}?sample_id=${encodeURIComponent(state.gateEdit.sampleId)}`,edit,'PUT');
     if(state.population===state.gateEdit.name)state.population=result.name;
     const comparisonOption=Array.from($('compare-population').options).find(option=>option.value===state.gateEdit.name);
     if(comparisonOption){comparisonOption.value=result.name;comparisonOption.textContent=result.name;}
@@ -602,6 +653,8 @@ async function saveGate() {
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
 }
 function bind() {
+  gatePlotEditor=AurekaGateEditing.create({plot:$('gate-edit-plot'),svg:$('gate-edit-overlay'),onChange:writeGateEditGeometry,
+    canEdit:()=>!state.busy&&$('gate-edit-dialog').open});
   gateDrawing=AurekaGateDrawing.create({plot:$('scatter'),svg:$('gate-overlay'),onComplete:acceptDrawing,
     onChange:info=>{drawingInfo=info;if(!info?.ready)state.selection=null;updateDrawingControls();},
     onError:message=>notice(message,true),canDraw:()=>!state.busy&&!!state.view&&state.tab==='explore'&&!backgateContext()});
@@ -646,6 +699,9 @@ function bind() {
   $('save-gate').onclick=()=>run(saveGate);
   $('quick-save-gate').onclick=()=>run(saveGate);
   $('gate-edit-form').onsubmit=event=>{event.preventDefault();run(saveGateEdit);};
+  $('show-gate-plot').onclick=()=>run(showGatePlot);
+  $('gate-edit-dialog').addEventListener('close',resetGatePlot);
+  for(const id of ['edit-xmin','edit-xmax','edit-ymin','edit-ymax','edit-vertices'])$(id).addEventListener('input',syncGatePlotFields);
   $('close-gate-edit').onclick=()=>$('gate-edit-dialog').close();
   $('cancel-gate-edit').onclick=()=>$('gate-edit-dialog').close();
   $('copy-gate-form').onsubmit=event=>{event.preventDefault();run(saveGateCopy);};
