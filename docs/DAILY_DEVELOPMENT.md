@@ -6,7 +6,7 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
-- Graphical adjustment of saved range/rectangle/ellipse/polygon gates in their saved coordinates: whole-shape movement, corners/vertices, local drafts and explicit atomic Save/Cancel. See the [editing guide](GRAPHICAL_GATE_EDITING.md) and [2 December record](research/runs/2026-12-02-graphical-gate-editing.md).
+- Graphical adjustment of saved range/rectangle/ellipse/polygon gates in their saved coordinates: whole-shape movement, corners/vertices, local drafts and explicit atomic Save/Cancel. See the [editing guide](GRAPHICAL_GATE_EDITING.md), [2 December implementation record](research/runs/2026-12-02-graphical-gate-editing.md) and [3 December independent review](research/runs/2026-12-03-graphical-independent-review.md), including fresh parent/child browser checks and full-event replay.
 
 - Independent X/Y display Min/Max, per-axis Auto and Zoom/Pan ported onto the accepted drawing/copy implementation, retaining the copy-checkbox follow-up. See the [axis guide](AXIS_CONTROLS.md) and [1 December integration record](research/runs/2026-12-01-axis-integration.md).
 
