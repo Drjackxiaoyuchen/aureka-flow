@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Named, overlapping sample groups for comparisons and reports, bound to exact FCS SHA-256 sources. Project schema 6 retains missing members across sessions; group-labelled APIs reject partial/replaced selections. Groups keep the existing shared gate strategy. See the [group guide](SAMPLE_GROUPS.md) and [3 December record](research/runs/2026-12-03-sample-groups.md).
+
 - Graphical adjustment of saved range/rectangle/ellipse/polygon gates in their saved coordinates: whole-shape movement, corners/vertices, local drafts and explicit atomic Save/Cancel. See the [editing guide](GRAPHICAL_GATE_EDITING.md), [2 December implementation record](research/runs/2026-12-02-graphical-gate-editing.md) and [3 December independent review](research/runs/2026-12-03-graphical-independent-review.md), including fresh parent/child browser checks and full-event replay.
 
 - Independent X/Y display Min/Max, per-axis Auto and Zoom/Pan ported onto the accepted drawing/copy implementation, retaining the copy-checkbox follow-up. See the [axis guide](AXIS_CONTROLS.md) and [1 December integration record](research/runs/2026-12-01-axis-integration.md).
@@ -38,7 +40,7 @@ The opt-in [public LSRII-reference check](PUBLIC_REFERENCE_VALIDATION.md) separa
 
 1. Obtain a small, permitted FACSMelody/FACSChorus fixture tied to a known export version and settings. Keep private files local; record hashes and provenance. For the now-available private Diva 8.0.1 example, obtain matching nonzero vendor population statistics and verify height/width identities before claiming count equivalence. Keep software families separate.
 2. Consider browser folder selection and incomplete-write handling only if useful. ZIP intake and explicit local directory analysis are implemented; watched folders and live instrument integration remain separate work.
-3. Add named sample groups and reviewed per-sample overrides. Boolean populations and numeric saved-gate editing/undo are implemented. Graphical whole-gate/corner/vertex dragging is now implemented in the saved-gate editor; vertex insertion/deletion, ellipse rotation, cross-parent Boolean combinations and explicit reparenting remain future extensions. Keep analysis settings and export semantics explicit.
+3. Add reviewed per-sample gate overrides and explicit template application. Named sample-selection groups are implemented; they do not own separate gates. Boolean populations and numeric saved-gate editing/undo are implemented. Graphical whole-gate/corner/vertex dragging is now implemented in the saved-gate editor; vertex insertion/deletion, ellipse rotation, cross-parent Boolean combinations and explicit reparenting remain future extensions. Keep analysis settings and export semantics explicit.
 4. Improve reusable plot layouts, annotations and vector exports while preserving the current purple/mint interface. Keep full-event statistics independent from display sampling.
 
 Research GitHub, Hugging Face and other relevant primary public sources for the next chosen priority. Check licenses, versions, methods and evaluation evidence. Introduce models only when a defensible benchmark supports a useful benefit. Separate reported findings, synthetic checks and reproduced public-data results.
