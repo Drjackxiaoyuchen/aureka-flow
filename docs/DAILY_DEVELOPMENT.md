@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Graphical adjustment of saved range/rectangle/ellipse/polygon gates in their saved coordinates: whole-shape movement, corners/vertices, local drafts and explicit atomic Save/Cancel. See the [editing guide](GRAPHICAL_GATE_EDITING.md), [2 December implementation record](research/runs/2026-12-02-graphical-gate-editing.md) and [3 December independent review](research/runs/2026-12-03-graphical-independent-review.md), including fresh parent/child browser checks and full-event replay.
+
 - Independent X/Y display Min/Max, per-axis Auto and Zoom/Pan ported onto the accepted drawing/copy implementation, retaining the copy-checkbox follow-up. See the [axis guide](AXIS_CONTROLS.md) and [1 December integration record](research/runs/2026-12-01-axis-integration.md).
 
 - Copy-dialog child-selection checkbox stays aligned at its intrinsic control size; HTTP regression covers copy, stale dependent-delete rejection and complete undo/redo. The [1 December follow-up](research/runs/2026-12-01-gate-copy-followup.md) records validation against accepted drawing/copy PR #15.
@@ -28,7 +30,7 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Next priorities
 
-The Boolean integration review includes an application deletion dialog, revision-bound confirmations and an explicit nonfinite NOT reference; see the [26 November record](research/runs/2026-11-26.md). The FCS identity changes from stacked [PR #10](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/10) were independently integrated on 28 November. Drawing/copy [PR #9](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/9) was independently reconciled with accepted main in the [1 December review](research/runs/2026-12-01-drawing-review.md), preserving deletion/revision guards and import fixes. The axis-only commit from [PR #11](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/11) is now isolated on top of accepted main plus the focused copy follow-up #17; review this integration without merging the old stacked import/Boolean ancestry. Preserve original branch refs and user previews.
+The Boolean integration review includes an application deletion dialog, revision-bound confirmations and an explicit nonfinite NOT reference; see the [26 November record](research/runs/2026-11-26.md). The FCS identity changes from stacked [PR #10](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/10) were independently integrated on 28 November. Drawing/copy [PR #9](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/9) was independently reconciled with accepted main in the [1 December review](research/runs/2026-12-01-drawing-review.md), preserving deletion/revision guards and import fixes. The axis-only commit from [PR #11](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/11) was independently integrated via #18, accepted on 2 December after copy follow-up #17; do not merge the old stacked import/Boolean ancestry. Preserve original branch refs and user previews.
 
 The event-count fix from stacked PR #13 was independently integrated through [PR #14](https://github.com/Drjackxiaoyuchen/aureka-flow/pull/14); the older PR is superseded with its branch preserved. See the [29 November record](research/runs/2026-11-29-count-integration.md).
 
@@ -36,7 +38,7 @@ The opt-in [public LSRII-reference check](PUBLIC_REFERENCE_VALIDATION.md) separa
 
 1. Obtain a small, permitted FACSMelody/FACSChorus fixture tied to a known export version and settings. Keep private files local; record hashes and provenance. For the now-available private Diva 8.0.1 example, obtain matching nonzero vendor population statistics and verify height/width identities before claiming count equivalence. Keep software families separate.
 2. Consider browser folder selection and incomplete-write handling only if useful. ZIP intake and explicit local directory analysis are implemented; watched folders and live instrument integration remain separate work.
-3. Add named sample groups and reviewed per-sample overrides. Boolean populations and numeric saved-gate editing/undo are implemented. Graphical vertex/whole-gate dragging, cross-parent Boolean combinations and explicit reparenting remain future extensions. Keep analysis settings and export semantics explicit.
+3. Add named sample groups and reviewed per-sample overrides. Boolean populations and numeric saved-gate editing/undo are implemented. Graphical whole-gate/corner/vertex dragging is now implemented in the saved-gate editor; vertex insertion/deletion, ellipse rotation, cross-parent Boolean combinations and explicit reparenting remain future extensions. Keep analysis settings and export semantics explicit.
 4. Improve reusable plot layouts, annotations and vector exports while preserving the current purple/mint interface. Keep full-event statistics independent from display sampling.
 
 Research GitHub, Hugging Face and other relevant primary public sources for the next chosen priority. Check licenses, versions, methods and evaluation evidence. Introduce models only when a defensible benchmark supports a useful benefit. Separate reported findings, synthetic checks and reproduced public-data results.
