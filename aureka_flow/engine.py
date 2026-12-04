@@ -171,6 +171,7 @@ class GateCopySpec(GateRevisionSpec):
 
 class ComparisonSpec(StrictModel):
     sample_ids: list[str] = Field(min_length=1, max_length=24)
+    sample_group: str | None = None
     x: AxisSpec
     y: AxisSpec | None = None
     compensation: Literal["raw", "fcs", "xml"] = "raw"
@@ -196,18 +197,48 @@ class QuadrantsSpec(StrictModel):
     binding_threshold: float
 
 
+class SampleGroupSpec(StrictModel):
+    name: str = Field(min_length=1, max_length=80)
+    source_hashes: list[str] = Field(default_factory=list, max_length=24)
+
+    @model_validator(mode="after")
+    def valid_group(self):
+        self.name = self.name.strip()
+        if not self.name or any(ord(c) < 32 or ord(c) == 127 for c in self.name):
+            raise ValueError("Sample group names must contain visible text without control characters.")
+        if len(set(self.source_hashes)) != len(self.source_hashes) or any(
+                not re.fullmatch(r"[a-f0-9]{64}", h) for h in self.source_hashes):
+            raise ValueError("Group members require unique FCS SHA-256 hashes.")
+        return self
+
+
+class SampleGroupsSpec(StrictModel):
+    revision: int = Field(ge=0)
+    groups: list[SampleGroupSpec] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def unique_names(self):
+        if len({g.name for g in self.groups}) != len(self.groups):
+            raise ValueError("Sample group names must be unique.")
+        return self
+
+
 class ProjectSpec(StrictModel):
     format: Literal["aureka-flow-project"]
-    schema_version: Literal[1, 2, 3, 4, 5]
+    schema_version: Literal[1, 2, 3, 4, 5, 6]
     gates: list[GateSpec] = Field(default_factory=list, max_length=100)
     created_at: str | None = None
     software: dict = Field(default_factory=dict)
     samples: list[dict] = Field(default_factory=list)
     notes: str = ""
     workspace: dict | None = None
+    sample_groups: list[SampleGroupSpec] = Field(default_factory=list, max_length=32)
 
     @model_validator(mode="after")
     def valid_workspace(self):
+        SampleGroupsSpec(revision=0, groups=self.sample_groups)
+        if self.sample_groups and self.schema_version < 6:
+            raise ValueError("Sample groups require project schema 6.")
         if any(g.kind == "ellipse" for g in self.gates) and self.schema_version < 5:
             raise ValueError("Ellipse populations require project schema 5.")
         if any(g.kind == "boolean" for g in self.gates) and self.schema_version < 4:
@@ -275,6 +306,8 @@ class AnalysisEngine:
         self.lock = threading.RLock()
         self._results = OrderedDict()
         self.workspace = None
+        self.sample_groups: list[SampleGroupSpec] = []
+        self.group_revision = 0
         # Definitions only: never retain event arrays, result masks or source XML in history.
         self._gate_undo: list[bytes] = []
         self._gate_redo: list[bytes] = []
@@ -314,6 +347,23 @@ class AnalysisEngine:
         self.record(uid)
         del self.samples[uid]
         self._results.clear()
+
+    def set_sample_groups(self, spec):
+        if spec.revision != self.group_revision:
+            raise ValueError("Sample groups changed. Refresh and review before saving again.")
+        groups = [g.model_copy(deep=True) for g in spec.groups]
+        if groups != self.sample_groups:
+            self.sample_groups = groups
+            self.group_revision += 1
+
+    def validate_comparison_group(self, spec):
+        if spec.sample_group is None:
+            return
+        group = next((g for g in self.sample_groups if g.name == spec.sample_group), None)
+        hashes = [self.record(uid).digest for uid in spec.sample_ids]
+        if (group is None or not group.source_hashes or len(set(hashes)) != len(hashes)
+                or set(hashes) != set(group.source_hashes)):
+            raise ValueError("Selected samples do not match the saved group. Load missing sources and apply the group again.")
 
     def events(self, rec, compensation):
         if compensation == "xml":
@@ -676,6 +726,7 @@ class AnalysisEngine:
         return view
 
     def compare(self, spec):
+        self.validate_comparison_group(spec)
         rows, distributions, all_x = [], [], []
         for uid in spec.sample_ids:
             rec = self.record(uid)
@@ -725,6 +776,7 @@ class AnalysisEngine:
 
     def population_table(self, spec):
         """All samples × all populations, retaining paths, denominators and source provenance."""
+        self.validate_comparison_group(spec)
         rows = []
         for uid in spec.sample_ids:
             rec = self.record(uid)
@@ -758,11 +810,12 @@ class AnalysisEngine:
 
     def project(self):
         return {
-            "format": "aureka-flow-project", "schema_version": 5 if any(g.kind == "ellipse" for g in self.gates) else 4 if any(g.kind == "boolean" for g in self.gates) else 3 if self.workspace else 2 if any(g.kind == "range" for g in self.gates) else 1,
+            "format": "aureka-flow-project", "schema_version": 6 if self.sample_groups else 5 if any(g.kind == "ellipse" for g in self.gates) else 4 if any(g.kind == "boolean" for g in self.gates) else 3 if self.workspace else 2 if any(g.kind == "range" for g in self.gates) else 1,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "software": {"aureka_flow": __version__, "flowkit": fk.__version__, "python": platform.python_version()},
             "samples": [{**rec.info(), "fcs_metadata": rec.sample.get_metadata()} for rec in self.samples.values()],
             "gates": [g.model_dump() for g in self.gates],
+            **({"sample_groups": [g.model_dump() for g in self.sample_groups]} if self.sample_groups else {}),
             **({"workspace": copy.deepcopy(self.workspace)} if self.workspace else {}),
             "notes": "FCS event data are not embedded. Re-upload matching source files; SHA-256 identifies each source. "
                      "Gate coordinates retain their individual transforms and compensation modes. "
@@ -797,6 +850,8 @@ class AnalysisEngine:
         for uid, rec in self.samples.items():
             rec.xml_compensation = matrices.get(uid)
         self.set_gates(project.gates)
+        self.sample_groups = [g.model_copy(deep=True) for g in project.sample_groups]
+        self.group_revision += 1
 
     def gatingml(self, rec=None):
         """Use XML-safe IDs and retain human labels in a comment and project JSON."""

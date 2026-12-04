@@ -40,6 +40,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Choose coordinates | Any FCS channel on X/Y, swap axes, independent Linear/Logicle/Asinh scales and manual display ranges with Auto/Zoom/Pan; each gate retains its own settings. [Axis controls](docs/AXIS_CONTROLS.md). |
 | Backgate a population | Inspect selected events over an ancestor on any dot-plot axes or a shared-bin histogram; counts and downloads keep the selected population. |
 | Compensate | Choose source values, a compatible embedded FCS matrix or reviewed, hash-bound XML compensation, applied once. |
+| Organize sample groups | Save overlapping, hash-bound sample selections, apply them to comparisons, replace members and retain missing-source diagnostics. [Sample groups](docs/SAMPLE_GROUPS.md). |
 | Compare samples | Full-event histogram overlays with count/area/modal scaling, shared bins, lines/fills, legends and annotated PNG export. |
 | Report a gating tree | All samples × all saved populations, with counts, parent/total fractions, transformed medians, full paths and CSV download. |
 | Review acquisition QC | Time/clock consistency, backward steps and non-finite detector counts; diagnostics do not remove events. |
@@ -95,7 +96,7 @@ For a **histogram**, choose **Plot type → Histogram**, set **X axis · Channel
 For **backgating**, select a saved population and choose an ancestor under **Backgating**. Change the axes to inspect where that population lies. Purple marks selected events; gray marks the ancestor. Turn backgating **Off** to draw new gates.
 
 In **Compare samples**, choose **Y normalization**, shared bins and line/fill appearance. **Table scope → All populations** reports the full gating tree across checked samples. **Export table · CSV** downloads that scope; **Download analysis · ZIP** also includes `all-populations.csv` when this scope is selected. Event CSVs still contain only the chosen comparison population.
-5. Use **Compare samples** to inspect distributions and population statistics across compatible samples.
+5. Use **Compare samples** to inspect distributions and population statistics across compatible samples. Check the samples, choose **Save checked as group**, then select a saved group and **Apply group** to reuse its exact sources. See the [sample-group guide](docs/SAMPLE_GROUPS.md).
 
 The **Try synthetic demo data** button generates three deterministic samples in memory. They contain simulated scatter and fluorescence signals and are clearly labeled as synthetic. They are useful for trying the workflow and are not experimental measurements. No raw experiments or user data are bundled in the repository.
 
@@ -146,7 +147,7 @@ No automatic cell, singlet, viability or positive gates are inferred. Fluorescen
 
 | Action | Result |
 | --- | --- |
-| Save project | JSON with gates, their transforms and compensation settings, software versions, source metadata and SHA-256 hashes. |
+| Save project | JSON with named sample groups, gates, their transforms and compensation settings, software versions, source metadata and SHA-256 hashes. |
 | Open project | Restore a strategy after reloading the source FCS files, or apply it as a template to compatible samples. |
 | Export statistics | CSV with counts, percentages of total/parent, X/Y medians, transform settings, compensation, hashes and compatibility errors. |
 | Export population events | Every gated event in all channels as uncompensated or compensated values. Includes source filename/hash and zero-based source-event index. Display transforms are not applied to these CSV values. |

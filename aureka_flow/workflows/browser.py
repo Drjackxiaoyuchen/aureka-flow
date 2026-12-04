@@ -30,6 +30,7 @@ def acquisition_qc(rec):
 
 
 def sample_records(engine, spec):
+    engine.validate_comparison_group(spec)
     if len(spec.sample_ids) != len(set(spec.sample_ids)):
         raise ValueError("Choose each sample once; repeated acquisitions are not extra replicates.")
     return [engine.record(uid) for uid in spec.sample_ids]
@@ -99,6 +100,8 @@ def experiment_inputs(engine, spec, manifest=None):
                                        "summary_denominator": "per-channel finite_count among selected_count",
                                        "time_qc": qc["time"], "input_nonfinite_counts": qc["nonfinite_counts"],
                                        "automatic_qc_exclusion": False}})
+        if spec.sample_group is not None:
+            samples[-1]["processing"]["sample_group"] = spec.sample_group
         if engine.workspace:
             samples[-1]["processing"]["imported_workspace"] = {
                 "xml_sha256": engine.workspace["source"]["sha256"],

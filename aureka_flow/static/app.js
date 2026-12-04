@@ -33,7 +33,7 @@ async function run(action, label='Calculating across all events…') {
   document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = true);
   try {await action();} catch (error) {notice(error.message || String(error), true);}
   finally {
-    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();if($('xml-dialog')?.open)updateXmlReview();}
+    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
   }
 }
 async function download(url, data, filename) {
@@ -65,6 +65,8 @@ function comparisonSpec() {
   const spec={sample_ids: state.samples.filter(x => state.compareIds.has(x.id)).map(x => x.id),
     x: axisSpec('x'), y: isHistogram()?null:axisSpec('y'), compensation: $('compensation').value, population: $('compare-population').value || 'root',histogram_axis: isHistogram()?'x':$('histogram-axis').value};
   if(state.capabilities?.histogram_overlays)spec.histogram_bins=Number($('overlay-bins').value);
+  const group=selectedSampleGroup();
+  if(group&&groupMatchesChecked(group))spec.sample_group=group.name;
   return spec;
 }
 function updateBackgateControl() {
@@ -209,6 +211,7 @@ async function refresh(options = {}) {
   const data = await json('/api/state');
   const oldIds = new Set(state.samples.map(s => s.id));
   state.samples = data.samples; state.gates = data.gates;
+  state.sampleGroups=data.sample_groups||[];state.groupRevision=data.group_revision||0;
   $('gate-save-status').hidden=true;
   state.workspace=data.workspace;state.capabilities=data.capabilities;state.gateHistory=data.gate_history;
   updateGateHistoryControls();
@@ -544,7 +547,48 @@ async function updateView() {
     throw error;
   } finally{$('scatter').style.opacity='1';}
 }
+function selectedSampleGroup(){return (state.sampleGroups||[]).find(g=>g.name===$('sample-group').value);}
+function checkedSourceHashes(){return state.samples.filter(s=>state.compareIds.has(s.id)).map(s=>s.sha256);}
+function groupMatchesChecked(group){const hashes=checkedSourceHashes();return hashes.length===group.source_hashes.length&&hashes.every(h=>group.source_hashes.includes(h));}
+function renderSampleGroups() {
+  const previous=$('sample-group').value,groups=state.sampleGroups||[],hashes=new Set(state.samples.map(s=>s.sha256));
+  $('sample-groups').hidden=!state.capabilities?.sample_groups;
+  $('sample-group').innerHTML='<option value="">Custom checked selection</option>'+groups.map(g=>`<option value="${esc(g.name)}">${esc(g.name)} · ${g.source_hashes.length} sources</option>`).join('');
+  $('sample-group').value=groups.some(g=>g.name===previous)?previous:'';
+  const group=selectedSampleGroup(),missing=group?.source_hashes.filter(h=>!hashes.has(h)).length||0;
+  $('apply-sample-group').disabled=!!state.busy||!group||!group.source_hashes.length||!!missing;
+  for(const id of ['replace-sample-group','delete-sample-group'])$(id).disabled=!!state.busy||!group;
+  $('sample-group-note').textContent=group?`${group.source_hashes.length-missing} loaded / ${group.source_hashes.length} saved sources${missing?` · ${missing} missing; upload the exact FCS sources before applying.`:groupMatchesChecked(group)?' · Checked selection matches.':' · Checked selection differs; Apply restores the saved members.'} Shared gates stay unchanged.`:'Save checked samples as reusable, source-bound groups. Samples may belong to multiple groups; all groups use the shared gate strategy.';
+}
+function openSampleGroup(replace=false) {
+  const group=selectedSampleGroup();if(replace&&!group)return;
+  state.groupEdit={revision:state.groupRevision,replace:replace?group.name:null};
+  $('sample-group-name').value=replace?group.name:'';
+  $('sample-group-name').readOnly=replace;
+  $('sample-group-summary').textContent=`${checkedSourceHashes().length} checked FCS sources will ${replace?'replace this group’s members':'form a new group'}. Samples and gates are unchanged. Save your project to keep groups.`;
+  $('sample-group-error').textContent='';$('sample-group-dialog').showModal();
+}
+async function saveSampleGroups(groups,selection='') {
+  const result=await json('/api/sample-groups',{revision:state.groupEdit?.revision??state.groupRevision,groups},'PUT');
+  state.sampleGroups=result.groups;state.groupRevision=result.revision;state.dirty=true;
+  renderSampleGroups();$('sample-group').value=selection;renderSampleGroups();
+}
+async function saveSampleGroup() {
+  try{
+    const name=$('sample-group-name').value.trim(),replace=state.groupEdit.replace;
+    const group={name,source_hashes:checkedSourceHashes()};
+    const groups=replace?state.sampleGroups.map(g=>g.name===replace?group:g):[...state.sampleGroups,group];
+    await saveSampleGroups(groups,name);$('sample-group-dialog').close();state.groupEdit=null;
+    notice(`Sample group “${name}” saved. Gates and full-event calculations are unchanged.`);
+  }catch(error){$('sample-group-error').textContent=error.message;throw error;}
+}
+async function applySampleGroup() {
+  const group=selectedSampleGroup(),samples=state.samples.filter(s=>group?.source_hashes.includes(s.sha256));
+  if(!group?.source_hashes.length||samples.length!==group.source_hashes.length)throw new Error('Upload every saved group source before applying it.');
+  state.compareIds=new Set(samples.map(s=>s.id));await updateComparison();
+}
 function renderCompareChecks() {
+  renderSampleGroups();
   $('comparison-select').innerHTML=state.samples.map((s,i)=>`<label title="${esc(s.filename)}"><input type="checkbox" data-compare="${s.id}" ${state.compareIds.has(s.id)?'checked':''}><span style="color:${colors[i%colors.length]}">●</span> ${esc(s.filename)}</label>`).join('');
   $('comparison-select').querySelectorAll('input').forEach(el=>el.onchange=()=>run(async()=>{
     if(el.checked)state.compareIds.add(el.dataset.compare);else state.compareIds.delete(el.dataset.compare);
@@ -653,6 +697,17 @@ async function saveGate() {
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
 }
 function bind() {
+  $('sample-group').onchange=renderSampleGroups;
+  $('apply-sample-group').onclick=()=>run(applySampleGroup);
+  $('save-sample-group').onclick=()=>openSampleGroup();
+  $('replace-sample-group').onclick=()=>openSampleGroup(true);
+  $('sample-group-form').onsubmit=event=>{event.preventDefault();run(saveSampleGroup);};
+  $('sample-group-dialog').addEventListener('close',()=>state.groupEdit=null);
+  $('cancel-sample-group').onclick=()=>{$('sample-group-dialog').close();state.groupEdit=null;};
+  $('delete-sample-group').onclick=()=>{
+    const group=selectedSampleGroup();if(!group||!confirm(`Delete sample group “${group.name}”? Source files and gates stay unchanged.`))return;
+    state.groupEdit={revision:state.groupRevision};run(async()=>{await saveSampleGroups(state.sampleGroups.filter(g=>g.name!==group.name));state.groupEdit=null;});
+  };
   gatePlotEditor=AurekaGateEditing.create({plot:$('gate-edit-plot'),svg:$('gate-edit-overlay'),onChange:writeGateEditGeometry,
     canEdit:()=>!state.busy&&$('gate-edit-dialog').open});
   gateDrawing=AurekaGateDrawing.create({plot:$('scatter'),svg:$('gate-overlay'),onComplete:acceptDrawing,
@@ -738,12 +793,12 @@ function bind() {
   });
   $('compare-population').onchange=()=>run(updateComparison);
   $('histogram-axis').onchange=()=>run(updateComparison);
-  $('save-project').onclick=()=>run(async()=>{await download('/api/project',undefined,'aureka-flow-project.json');state.dirty=false;notice('Project JSON exported. It includes gate definitions, transform settings, FCS metadata and source hashes. Keep the original FCS files; event data are not embedded.');});
+  $('save-project').onclick=()=>run(async()=>{await download('/api/project',undefined,'aureka-flow-project.json');state.dirty=false;notice('Project JSON exported. It includes sample groups, gate definitions, transform settings, FCS metadata and source hashes. Keep the original FCS files; event data are not embedded.');});
   $('restore').onclick=()=>$('project-file').click();
   $('project-file').onchange=()=>run(async()=>{
     const file=$('project-file').files[0];if(!file)return;
     if(file.size>10*1024*1024)throw new Error('Project JSON must be 10 MB or smaller.');
-    if(state.gates.length&&!confirm('Replace the current gate strategy with this project? Save your current project first if needed.'))return;
+    if((state.gates.length||state.sampleGroups.length)&&!confirm('Replace the current gates and sample groups with this project? Save your current project first if needed.'))return;
     const project=JSON.parse(await file.text()),result=await json('/api/project',project);
     state.population='root';state.dirty=false;await refresh();
     notice(`${result.gates} gates restored.${result.missing_sources.length?' Re-upload these source FCS files (hashes do not match loaded samples): '+result.missing_sources.join(', '):' Source references match the loaded samples.'}`);

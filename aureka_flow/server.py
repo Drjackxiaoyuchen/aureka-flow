@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__, config
 from .demo import demo_files
-from .engine import ComparisonSpec, GateCopySpec, GateEditSpec, GateRevisionSpec, GateSpec, ProjectSpec, QuadrantsSpec, ROOT, ViewSpec
+from .engine import ComparisonSpec, GateCopySpec, GateEditSpec, GateRevisionSpec, GateSpec, ProjectSpec, QuadrantsSpec, SampleGroupsSpec, ROOT, ViewSpec
 from .sessions import ServerBusy, SessionStore
 from .request_limits import RequestBodyLimit
 from .archive_intake import fcs_archive, read_member
@@ -111,12 +111,14 @@ def state(request: Request):
                 "capabilities": {"plot_types": ["scatter", "histogram"], "range_gates": True,
                                  "backgating": True, "histogram_overlays": True, "population_table": True,
                                  "experiment_reports": True, "acquisition_qc": True, "bd_xml_import": True,
-                                 "gate_editing": True, "boolean_gates": True, "ellipse_gates": True, "gate_copy": True},
+                                 "gate_editing": True, "boolean_gates": True, "ellipse_gates": True, "gate_copy": True, "sample_groups": True},
                 "workspace": {"id": request.state.workspace.public_id, "mode": "server" if config.SERVER_MODE else "local",
                               "idle_timeout_seconds": sessions.ttl},
                 "limits": {"file_bytes": config.MAX_FILE_BYTES, "session_bytes": config.MAX_TOTAL_BYTES, "samples": 24},
                 "samples": [rec.info() for rec in engine.samples.values()],
                 "gates": [g.model_dump() for g in engine.gates],
+                "sample_groups": [g.model_dump() for g in engine.sample_groups],
+                "group_revision": engine.group_revision,
                 "gate_history": engine.gate_history(),
                 "imported_workspace": ({"filename": engine.workspace["source"]["filename"],
                                         "sha256": engine.workspace["source"]["sha256"],
@@ -218,10 +220,19 @@ def clear_workspace(request: Request):
         if engine.workspace:
             size += len(DivaWorkspace.from_source(engine.workspace["source"]).data)
         engine.samples.clear()
+        engine.set_sample_groups(SampleGroupsSpec(revision=engine.group_revision, groups=[]))
         engine.workspace = None
         engine.set_gates([])
         sessions.subtract(request.state.workspace, size)
     return {"cleared": True}
+
+
+@app.put("/api/sample-groups")
+def update_sample_groups(spec: SampleGroupsSpec, request: Request):
+    engine = engine_for(request)
+    with engine.lock:
+        engine.set_sample_groups(spec)
+        return {"groups": [g.model_dump() for g in engine.sample_groups], "revision": engine.group_revision}
 
 
 @app.post("/api/view")
