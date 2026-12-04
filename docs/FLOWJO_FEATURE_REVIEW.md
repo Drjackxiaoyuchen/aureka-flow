@@ -38,12 +38,16 @@ The saved-gate editor now provides **Adjust on plot** using the gate's parent an
 
 **Compare samples → Save checked as group** stores overlapping named selections by exact FCS SHA-256. Apply restores all saved members; missing sources remain visible and block whole-group application. Projects retain groups and group-labelled analysis/report exports validate complete membership. These are manual selection groups using the existing shared gate strategy, without group-owned gates or per-sample overrides. See the [group guide](SAMPLE_GROUPS.md) and [validation ledger](research/runs/2026-12-03-sample-groups.md). [FlowJo Groups](https://docs.flowjo.com/flowjo/workspaces-and-samples/ws-groups/) was the public functional reference, accessed 3 December 2026; no vendor code or assets were copied.
 
+## Per-source gate geometry, 4 December 2026
+
+The geometric editor now offers **Shared default** and **This sample only**. Source-specific adjustments retain the gate’s name, hierarchy, axes, transforms and compensation, change full-event membership for that FCS SHA-256, and recalculate descendants and Boolean dependents. Markers distinguish adjusted populations and comparisons; reset returns to the shared geometry. Project schema 7 and per-source GatingML/report exports retain the effective settings. See the [guide](SAMPLE_GATE_OVERRIDES.md) and [validation ledger](research/runs/2026-12-04-sample-gate-overrides.md). This is original Aureka code using the existing FlowKit engine, with [FlowJo’s public sample-adjustment behavior](https://flowjo.com/docs/flowjo11/analysis-tree-2) as a functional reference. It does not add FlowJo group ownership or workspace round-trip support.
+
 ## Useful future additions
 
 Boolean AND/OR/NOT of saved sibling populations is now implemented with nested references, editable operands, dependency-aware rename/delete/undo and full-event project/GatingML replay. See the [Boolean guide](BOOLEAN_GATES.md) for parent/denominator rules and limitations. [FlowJo Boolean Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/ws-boolean/) was a functional reference, accessed 25 November 2026; this does not claim FlowJo event-level agreement.
 
 1. **Extended Boolean workflows:** cross-parent combinations and optional generation of marker combinations need additional review and explicit scope rules.
-2. **Per-sample gate overrides and group templates:** useful when an experiment needs different scatter/QC strategies. Named selections now exist; gates remain shared across the entire browser workspace.
+2. **Group templates and synchronized application:** named selections and per-source geometry are implemented. Group-owned defaults, explicit overwrite/re-sync policy and template application need separate review.
 3. **Graphical editing extensions:** vertex insertion/deletion, rotated ellipses, keyboard nudging and explicit reparenting would complement the implemented drag and numeric editors.
 
 These candidates remain unfinished. See the [user guide](TUTORIAL.md) for the features available now.

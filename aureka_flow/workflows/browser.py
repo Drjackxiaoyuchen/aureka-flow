@@ -62,8 +62,8 @@ def experiment_inputs(engine, spec, manifest=None):
         gate = by_name[name]
         required.add(name)
         pending.extend([gate.parent, *(gate.operands or [])])
-    chain = [gate.model_dump(mode="json") for gate in engine.gates if gate.name in required]
     for rec in records:
+        chain = [gate.model_dump(mode="json") for gate in engine.effective_gates(rec) if gate.name in required]
         engine.validate_sample(rec)
         mask = engine.mask(rec, spec.population)
         indices = np.flatnonzero(mask).tolist()
@@ -92,6 +92,7 @@ def experiment_inputs(engine, spec, manifest=None):
                         "processing": {"engine": "Aureka Flow/" + __version__,
                                        "selection": "all_events" if spec.population == "root" else "saved_browser_population",
                                        "population": spec.population, "gates": chain,
+                                       "sample_gate_overrides": engine.population_override_names(rec, spec.population),
                                        "selected_event_ranges": _ranges(indices),
                                        "range_semantics": "start_inclusive_end_exclusive",
                                        "event_identity": "zero_based_original_FCS_DATA_order",

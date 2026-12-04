@@ -111,7 +111,7 @@ def state(request: Request):
                 "capabilities": {"plot_types": ["scatter", "histogram"], "range_gates": True,
                                  "backgating": True, "histogram_overlays": True, "population_table": True,
                                  "experiment_reports": True, "acquisition_qc": True, "bd_xml_import": True,
-                                 "gate_editing": True, "boolean_gates": True, "ellipse_gates": True, "gate_copy": True, "sample_groups": True},
+                                 "gate_editing": True, "boolean_gates": True, "ellipse_gates": True, "gate_copy": True, "sample_groups": True, "gate_overrides": True},
                 "workspace": {"id": request.state.workspace.public_id, "mode": "server" if config.SERVER_MODE else "local",
                               "idle_timeout_seconds": sessions.ttl},
                 "limits": {"file_bytes": config.MAX_FILE_BYTES, "session_bytes": config.MAX_TOTAL_BYTES, "samples": 24},
@@ -119,6 +119,7 @@ def state(request: Request):
                 "gates": [g.model_dump() for g in engine.gates],
                 "sample_groups": [g.model_dump() for g in engine.sample_groups],
                 "group_revision": engine.group_revision,
+                "gate_overrides": [o.model_dump() for o in engine.gate_overrides],
                 "gate_history": engine.gate_history(),
                 "imported_workspace": ({"filename": engine.workspace["source"]["filename"],
                                         "sha256": engine.workspace["source"]["sha256"],
@@ -275,6 +276,13 @@ def edit_gate(name: str, spec: GateEditSpec, sample_id: str, request: Request):
     engine = engine_for(request)
     with engine.lock:
         return engine.edit_gate(name, spec, sample_id)
+
+
+@app.delete("/api/gates/{name}/override")
+def reset_gate_override(name: str, spec: GateRevisionSpec, sample_id: str, request: Request):
+    engine = engine_for(request)
+    with engine.lock:
+        return engine.reset_gate_override(name, sample_id, spec.revision)
 
 
 @app.post("/api/gate-history/{direction}")
@@ -451,7 +459,7 @@ def export_bundle(spec: ComparisonSpec, request: Request, include_events: bool =
                 mapping = {}
                 gatingml_files = []
                 if engine.gates:
-                    per_sample = any(g.compensation == "xml" for g in engine.gates)
+                    per_sample = bool(engine.gate_overrides) or any(g.compensation == "xml" for g in engine.gates)
                     ids = spec.sample_ids if per_sample else spec.sample_ids[:1]
                     for i, uid in enumerate(ids, 1):
                         xml, mapping = engine.gatingml(engine.record(uid))
@@ -473,7 +481,8 @@ def export_bundle(spec: ComparisonSpec, request: Request, include_events: bool =
                     "Original event indices are zero-based. Source hashes identify the FCS inputs.\n"
                     "Project JSON does not embed the FCS files. Keep the original sources.\n"
                     "GatingML is included only when saved gates exist; check gatingml_files in manifest.json.\n"
-                    "XML-compensated strategies have per-sample GatingML matrices. Preserved source-workspace.xml is the original export.\n"
+                    "Sample overrides and XML-compensated strategies have source-specific GatingML files; match their hashes in the manifest.\n"
+                    "Project JSON retains shared defaults and sample overrides. Preserved source-workspace.xml is the original export.\n"
                     "The selected population and its saved parent determine the denominators.\n"
                     "If present, all-populations.csv includes every saved population; event CSVs use only the selected population.\n"
                     "Fluorescence does not establish affinity or cellular potency.\n")
