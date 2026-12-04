@@ -22,4 +22,6 @@ When the selected group exactly matches the checked sources, analysis ZIP manife
 
 The group-labelled comparison, table, manifest-template and report APIs reject missing or substituted members. Group settings have a separate revision to reject stale metadata writes. Full-event gates, source event indices, compensation, transformations and fraction denominators retain their existing semantics. Groups are neither serialized into GatingML nor imported as FlowJo `.wsp` groups by this feature.
 
-See the [research and validation record](research/runs/2026-12-03-sample-groups.md) for evidence and remaining instrument limits.
+Try `python examples/verify_sample_groups.py` in the installed development environment for a deterministic, explicitly synthetic full-event reference. It checks source rebinding after a project round trip, independent gate membership/statistics, display sampling and rejection of substituted group members.
+
+See the [implementation record](research/runs/2026-12-03-sample-groups.md) and [independent review](research/runs/2026-12-04-sample-groups-review.md) for evidence and remaining instrument limits.

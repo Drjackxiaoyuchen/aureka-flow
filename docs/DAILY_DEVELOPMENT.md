@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Independent source-bound group review: fresh browser download/new-session HTTP replay, exact-hash member recovery and an executable 90,000-event reference with independent masks/medians, limited display sampling and missing-member rejection. See the [4 December record](research/runs/2026-12-04-sample-groups-review.md). Per-sample gate overrides remain the next workflow priority.
+
 - Named, overlapping sample groups for comparisons and reports, bound to exact FCS SHA-256 sources. Project schema 6 retains missing members across sessions; group-labelled APIs reject partial/replaced selections. Groups keep the existing shared gate strategy. See the [group guide](SAMPLE_GROUPS.md) and [3 December record](research/runs/2026-12-03-sample-groups.md).
 
 - Graphical adjustment of saved range/rectangle/ellipse/polygon gates in their saved coordinates: whole-shape movement, corners/vertices, local drafts and explicit atomic Save/Cancel. See the [editing guide](GRAPHICAL_GATE_EDITING.md), [2 December implementation record](research/runs/2026-12-02-graphical-gate-editing.md) and [3 December independent review](research/runs/2026-12-03-graphical-independent-review.md), including fresh parent/child browser checks and full-event replay.
