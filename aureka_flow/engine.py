@@ -156,6 +156,7 @@ class GateRevisionSpec(StrictModel):
 
 
 class GateEditSpec(GateRevisionSpec):
+    scope: Literal["shared", "sample"] = "shared"
     name: str = Field(min_length=1, max_length=80, pattern=r"^[^/\x00-\x1f]+$")
     bounds: tuple[float | None, float | None, float | None, float | None] | None = None
     vertices: list[tuple[float, float]] | None = Field(default=None, max_length=1000)
@@ -223,9 +224,37 @@ class SampleGroupsSpec(StrictModel):
         return self
 
 
+class GateOverrideSpec(StrictModel):
+    source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    gate_name: str = Field(min_length=1, max_length=80)
+    bounds: tuple[float | None, float | None, float | None, float | None] | None = None
+    vertices: list[tuple[float, float]] | None = Field(default=None, max_length=1000)
+
+    def geometry(self):
+        return {"bounds": self.bounds} if self.bounds is not None else {"vertices": self.vertices}
+
+
+def validate_gate_overrides(gates, overrides):
+    by_name = {g.name: g for g in gates}
+    seen = set()
+    for override in overrides:
+        key = (override.source_sha256, override.gate_name)
+        if key in seen:
+            raise ValueError("Each source/gate pair can have only one override.")
+        seen.add(key)
+        gate = by_name.get(override.gate_name)
+        if gate is None or gate.kind == "boolean":
+            raise ValueError("Sample overrides require an existing geometric gate.")
+        if (override.bounds is None) == (override.vertices is None):
+            raise ValueError("A sample override requires exactly one geometry: bounds or vertices.")
+        if (gate.kind == "polygon") != (override.vertices is not None):
+            raise ValueError("Override geometry must match the shared gate kind.")
+        GateSpec.model_validate(gate.model_dump() | override.geometry())
+
+
 class ProjectSpec(StrictModel):
     format: Literal["aureka-flow-project"]
-    schema_version: Literal[1, 2, 3, 4, 5, 6]
+    schema_version: Literal[1, 2, 3, 4, 5, 6, 7]
     gates: list[GateSpec] = Field(default_factory=list, max_length=100)
     created_at: str | None = None
     software: dict = Field(default_factory=dict)
@@ -233,9 +262,13 @@ class ProjectSpec(StrictModel):
     notes: str = ""
     workspace: dict | None = None
     sample_groups: list[SampleGroupSpec] = Field(default_factory=list, max_length=32)
+    gate_overrides: list[GateOverrideSpec] = Field(default_factory=list, max_length=2400)
 
     @model_validator(mode="after")
     def valid_workspace(self):
+        validate_gate_overrides(self.gates, self.gate_overrides)
+        if self.gate_overrides and self.schema_version < 7:
+            raise ValueError("Sample gate overrides require project schema 7.")
         SampleGroupsSpec(revision=0, groups=self.sample_groups)
         if self.sample_groups and self.schema_version < 6:
             raise ValueError("Sample groups require project schema 6.")
@@ -308,6 +341,7 @@ class AnalysisEngine:
         self.workspace = None
         self.sample_groups: list[SampleGroupSpec] = []
         self.group_revision = 0
+        self.gate_overrides: list[GateOverrideSpec] = []
         # Definitions only: never retain event arrays, result masks or source XML in history.
         self._gate_undo: list[bytes] = []
         self._gate_redo: list[bytes] = []
@@ -383,8 +417,26 @@ class AnalysisEngine:
         transform = axis.transform.build()
         return transform.apply(values.copy()) if transform else values
 
-    def strategy(self, gates=None, rec=None):
+    def effective_gates(self, rec=None, gates=None, overrides=None):
         gates = self.gates if gates is None else gates
+        overrides = self.gate_overrides if overrides is None else overrides
+        geometry = {o.gate_name: o.geometry() for o in overrides if rec is not None and o.source_sha256 == rec.digest}
+        return [g.model_copy(update=copy.deepcopy(geometry.get(g.name, {})), deep=True) for g in gates]
+
+    def population_override_names(self, rec, population):
+        by_name = {g.name: g for g in self.gates}
+        required, pending = set(), [population]
+        while pending:
+            name = pending.pop()
+            if name == "root" or name in required or name not in by_name:
+                continue
+            required.add(name)
+            gate = by_name[name]
+            pending.extend([gate.parent, *(gate.operands or [])])
+        return [o.gate_name for o in self.gate_overrides if o.source_sha256 == rec.digest and o.gate_name in required]
+
+    def strategy(self, gates=None, rec=None, overrides=None):
+        gates = self.effective_gates(rec, gates, overrides)
         strategy = fk.GatingStrategy()
         if rec is not None and rec.xml_compensation is not None:
             strategy.add_comp_matrix("XML", rec.xml_compensation)
@@ -468,8 +520,9 @@ class AnalysisEngine:
         return self.results(rec).get_gate_membership(population)
 
     @staticmethod
-    def _gate_snapshot(gates):
-        return json.dumps([g.model_dump() for g in gates], ensure_ascii=False,
+    def _gate_snapshot(gates, overrides=()):
+        return json.dumps({"gates": [g.model_dump() for g in gates],
+                           "overrides": [o.model_dump() for o in overrides]}, ensure_ascii=False,
                           separators=(",", ":")).encode("utf-8")
 
     def gate_history(self):
@@ -486,12 +539,18 @@ class AnalysisEngine:
         if revision != self.revision:
             raise ValueError("The gate strategy changed in another request. Refresh before editing or undoing.")
 
-    def set_gates(self, gates, *, remember=False):
+    def set_gates(self, gates, *, remember=False, overrides=None):
         self.strategy(gates)  # validate structure before mutation
+        if overrides is None:
+            names = {g.name for g in gates}
+            overrides = [o for o in self.gate_overrides if o.gate_name in names] if remember else []
+        if len(overrides) > 2400:
+            raise ValueError("Workspace limit: 2400 sample gate overrides.")
+        validate_gate_overrides(gates, overrides)
         if remember:
-            if [g.model_dump() for g in gates] == [g.model_dump() for g in self.gates]:
+            if gates == self.gates and overrides == self.gate_overrides:
                 return
-            self._gate_undo.append(self._gate_snapshot(self.gates))
+            self._gate_undo.append(self._gate_snapshot(self.gates, self.gate_overrides))
             self._gate_redo.clear()
             self._trim_gate_history()
         else:
@@ -499,6 +558,7 @@ class AnalysisEngine:
             self._gate_undo.clear()
             self._gate_redo.clear()
         self.gates = copy.deepcopy(gates)
+        self.gate_overrides = copy.deepcopy(overrides)
         self.revision += 1
         self._results.clear()
 
@@ -507,11 +567,26 @@ class AnalysisEngine:
         original = next((g for g in self.gates if g.name == name), None)
         if original is None:
             raise ValueError("Population does not exist.")
+        rec = self.record(uid)
+        if edit.scope == "sample":
+            if original.kind == "boolean" or edit.name.strip() != name or edit.operation is not None or edit.operands is not None:
+                raise ValueError("A sample edit changes geometry only; names and Boolean definitions remain shared.")
+            override = GateOverrideSpec(source_sha256=rec.digest, gate_name=name,
+                                        bounds=edit.bounds, vertices=edit.vertices)
+            key = (rec.digest, name)
+            proposed = [override if (o.source_sha256, o.gate_name) == key else o for o in self.gate_overrides]
+            if not any((o.source_sha256, o.gate_name) == key for o in self.gate_overrides):
+                proposed.append(override)
+            validate_gate_overrides(self.gates, proposed)
+            self.validate_sample(rec)
+            result = self.strategy(rec=rec, overrides=proposed).gate_sample(rec.sample)
+            self.set_gates(self.gates, remember=True, overrides=proposed)
+            return {"name": name, "count": int(result.get_gate_count(name)), "scope": "sample"}
         if original.kind == "polygon" and edit.bounds is not None:
             raise ValueError("A polygon edit requires vertices, not bounds.")
         if original.kind != "polygon" and edit.vertices is not None:
             raise ValueError("A rectangle or range edit requires bounds, not vertices.")
-        replacement = GateSpec.model_validate(original.model_dump() | edit.model_dump(exclude={"revision"}, exclude_unset=True))
+        replacement = GateSpec.model_validate(original.model_dump() | edit.model_dump(exclude={"revision", "scope"}, exclude_unset=True))
         proposed = []
         for gate in self.gates:
             changed = replacement if gate.name == name else gate
@@ -521,13 +596,26 @@ class AnalysisEngine:
             if changed.kind == "boolean":
                 updates["operands"] = [replacement.name if ref == name else ref for ref in changed.operands]
             proposed.append(changed.model_copy(update=updates))
-        rec = self.record(uid)
-        strategy = self.strategy(proposed, rec)
+        overrides = [o.model_copy(update={"gate_name": replacement.name if o.gate_name == name else o.gate_name})
+                     for o in self.gate_overrides]
+        validate_gate_overrides(proposed, overrides)
+        strategy = self.strategy(proposed, rec, overrides)
         self.validate_sample(rec, proposed)
         result = strategy.gate_sample(rec.sample)  # entire tree validated before committing any edit
         count = int(result.get_gate_count(replacement.name))
-        self.set_gates(proposed, remember=True)
-        return {"name": replacement.name, "count": count}
+        self.set_gates(proposed, remember=True, overrides=overrides)
+        return {"name": replacement.name, "count": count, "scope": "shared"}
+
+    def reset_gate_override(self, name, uid, revision):
+        self._check_gate_revision(revision)
+        rec = self.record(uid)
+        if name not in {g.name for g in self.gates}:
+            raise ValueError("Population does not exist.")
+        overrides = [o for o in self.gate_overrides if (o.source_sha256, o.gate_name) != (rec.digest, name)]
+        self.validate_sample(rec)
+        result = self.strategy(rec=rec, overrides=overrides).gate_sample(rec.sample)
+        self.set_gates(self.gates, remember=True, overrides=overrides)
+        return {"name": name, "count": int(result.get_gate_count(name)), "scope": "shared"}
 
     def navigate_gate_history(self, direction, revision):
         self._check_gate_revision(revision)
@@ -537,12 +625,16 @@ class AnalysisEngine:
                                (self._gate_redo, self._gate_undo))
         if not source:
             raise ValueError(f"No gate change to {direction}.")
-        gates = [GateSpec.model_validate(g) for g in json.loads(source[-1])]
+        saved = json.loads(source[-1])
+        gates = [GateSpec.model_validate(g) for g in saved["gates"]]
+        overrides = [GateOverrideSpec.model_validate(o) for o in saved["overrides"]]
         self.strategy(gates)
-        destination.append(self._gate_snapshot(self.gates))
+        validate_gate_overrides(gates, overrides)
+        destination.append(self._gate_snapshot(self.gates, self.gate_overrides))
         source.pop()
         self._trim_gate_history()
         self.gates = gates
+        self.gate_overrides = overrides
         self.revision += 1
         self._results.clear()  # every sample and descendant must be recalculated on next read
         return self.gate_history()
@@ -611,11 +703,14 @@ class AnalysisEngine:
                 data["operands"] = [names.get(ref, ref) for ref in gate.operands]
             copies.append(GateSpec.model_validate(data))
         proposed = self.gates + copies
+        overrides = self.gate_overrides + [o.model_copy(update={"gate_name": names[o.gate_name]}, deep=True)
+                                          for o in self.gate_overrides if o.gate_name in names]
         rec = self.record(uid)
-        strategy = self.strategy(proposed, rec)
+        validate_gate_overrides(proposed, overrides)
+        strategy = self.strategy(proposed, rec, overrides)
         self.validate_sample(rec, proposed)
         results = strategy.gate_sample(rec.sample)
-        self.set_gates(proposed, remember=True)
+        self.set_gates(proposed, remember=True, overrides=overrides)
         return {"name": root_name, "copied": [g.name for g in copies], "name_mapping": names,
                 "count": int(results.get_gate_count(root_name))}
 
@@ -652,6 +747,7 @@ class AnalysisEngine:
                 "count": int(result.get_gate_count(g.name)),
                 "percent_total": float(result.get_gate_absolute_percent(g.name)),
                 "percent_parent": float(result.get_gate_relative_percent(g.name)), "depth": depths[g.name],
+                "sample_override": any(o.source_sha256 == rec.digest and o.gate_name == g.name for o in self.gate_overrides),
             })
         return rows
 
@@ -732,6 +828,7 @@ class AnalysisEngine:
             rec = self.record(uid)
             row = {"sample": rec.filename, "sample_id": uid, "sha256": rec.digest,
                    "origin": rec.origin, "population": spec.population,
+                   "sample_gate_overrides": json.dumps(self.population_override_names(rec, spec.population)),
                    "compensation": spec.compensation, "x_channel": spec.x.channel,
                    "x_transform": json.dumps(spec.x.transform.model_dump(), sort_keys=True),
                    "y_channel": spec.y.channel if spec.y else None,
@@ -798,6 +895,7 @@ class AnalysisEngine:
                     xf = x[mask & np.isfinite(x)]
                     yf = y[mask & np.isfinite(y)] if y is not None else np.array([])
                     rows.append({**base, "population": name, "parent": parent, "path": paths[name],
+                        "sample_gate_overrides": json.dumps(self.population_override_names(rec, name)),
                         "count": population["count"], "total_events": rec.sample.event_count,
                         "percent_total": population["percent_total"], "percent_parent": population["percent_parent"],
                         "median_x": finite_number(np.median(xf)) if len(xf) else None,
@@ -810,11 +908,12 @@ class AnalysisEngine:
 
     def project(self):
         return {
-            "format": "aureka-flow-project", "schema_version": 6 if self.sample_groups else 5 if any(g.kind == "ellipse" for g in self.gates) else 4 if any(g.kind == "boolean" for g in self.gates) else 3 if self.workspace else 2 if any(g.kind == "range" for g in self.gates) else 1,
+            "format": "aureka-flow-project", "schema_version": 7 if self.gate_overrides else 6 if self.sample_groups else 5 if any(g.kind == "ellipse" for g in self.gates) else 4 if any(g.kind == "boolean" for g in self.gates) else 3 if self.workspace else 2 if any(g.kind == "range" for g in self.gates) else 1,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "software": {"aureka_flow": __version__, "flowkit": fk.__version__, "python": platform.python_version()},
             "samples": [{**rec.info(), "fcs_metadata": rec.sample.get_metadata()} for rec in self.samples.values()],
             "gates": [g.model_dump() for g in self.gates],
+            **({"gate_overrides": [o.model_dump() for o in self.gate_overrides]} if self.gate_overrides else {}),
             **({"sample_groups": [g.model_dump() for g in self.sample_groups]} if self.sample_groups else {}),
             **({"workspace": copy.deepcopy(self.workspace)} if self.workspace else {}),
             "notes": "FCS event data are not embedded. Re-upload matching source files; SHA-256 identifies each source. "
@@ -849,7 +948,7 @@ class AnalysisEngine:
         self.workspace = workspace
         for uid, rec in self.samples.items():
             rec.xml_compensation = matrices.get(uid)
-        self.set_gates(project.gates)
+        self.set_gates(project.gates, overrides=project.gate_overrides)
         self.sample_groups = [g.model_copy(deep=True) for g in project.sample_groups]
         self.group_revision += 1
 
@@ -857,6 +956,8 @@ class AnalysisEngine:
         """Use XML-safe IDs and retain human labels in a comment and project JSON."""
         if not self.gates:
             raise ValueError("Save at least one population before exporting GatingML.")
+        if self.gate_overrides and rec is None:
+            raise ValueError("Choose a source sample to export its effective gates with GatingML.")
         from lxml import etree
         mapping = {}
         for i, gate in enumerate(self.gates):
@@ -864,12 +965,18 @@ class AnalysisEngine:
             mapping[gate.name] = f"g{i + 1:03d}_{slug or 'population'}"
         exported = [g.model_copy(update={"name": mapping[g.name], "parent": mapping.get(g.parent, "root"),
                                          "operands": [mapping[ref] for ref in g.operands] if g.operands else None})
-                    for g in self.gates]
+                    for g in self.effective_gates(rec)]
         buffer = io.BytesIO()
         if any(g.compensation == "xml" for g in exported) and (rec is None or rec.xml_compensation is None):
             raise ValueError("Choose a hash-matched sample to export its XML compensation with GatingML.")
-        fk.export_gatingml(self.strategy(exported, rec), buffer)
+        # Geometry is already resolved before XML-safe renaming. Never re-match
+        # human override names against the generated identifiers.
+        fk.export_gatingml(self.strategy(exported, rec, overrides=[]), buffer)
         root = etree.fromstring(buffer.getvalue())
         labels = " Aureka population label to XML identifier:\n" + json.dumps(mapping, ensure_ascii=False, indent=2) + " "
         root.insert(0, etree.Comment(labels.replace("--", "- -")))
+        if rec is not None and self.gate_overrides:
+            provenance = json.dumps({"source_sha256": rec.digest,
+                                     "sample_gate_overrides": [o.gate_name for o in self.gate_overrides if o.source_sha256 == rec.digest]}, ensure_ascii=False)
+            root.insert(1, etree.Comment((" Effective sample strategy: " + provenance + " ").replace("--", "- -")))
         return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True), mapping

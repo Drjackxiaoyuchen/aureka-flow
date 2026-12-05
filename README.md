@@ -34,6 +34,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Choose a plot | Density dot plot, plain dot plot or a full-event, single-channel histogram; counts or percentages and 32–512 bins. |
 | Draw populations | Drag rectangles, ellipses or histogram ranges; click polygon vertices or use the dedicated Freehand tool. Save beside the plot and create nested populations. |
 | Adjust saved gates | Edit → Adjust on plot: move gates, resize rectangles/ellipses, move polygon vertices or range endpoints; explicit Save/Cancel and undo/redo. [Editing guide](docs/GRAPHICAL_GATE_EDITING.md). |
+| Adjust one sample | Edit scope → This sample only; source-bound geometry, dependent counts, reset to shared and undo/redo. [Per-sample gates](docs/SAMPLE_GATE_OVERRIDES.md). |
 | Copy gate branches | Copy a gate and its children by default, choose a destination parent, or copy a single gate; independent definitions and one-step undo/redo. [Drawing/copy guide](docs/DRAWING_AND_COPY.md). |
 | Combine populations | AND/OR/NOT of saved sibling populations, editable operands, full-event counts, dependency-aware deletion and undo/redo; [Boolean guide](docs/BOOLEAN_GATES.md). |
 | Analyze expression × binding | Four threshold quadrants plus an overlapping Expression+ range population. |
@@ -147,7 +148,7 @@ No automatic cell, singlet, viability or positive gates are inferred. Fluorescen
 
 | Action | Result |
 | --- | --- |
-| Save project | JSON with named sample groups, gates, their transforms and compensation settings, software versions, source metadata and SHA-256 hashes. |
+| Save project | JSON with named sample groups, shared gates, source-specific geometry, their transforms and compensation settings, software versions, source metadata and SHA-256 hashes. |
 | Open project | Restore a strategy after reloading the source FCS files, or apply it as a template to compatible samples. |
 | Export statistics | CSV with counts, percentages of total/parent, X/Y medians, transform settings, compensation, hashes and compatibility errors. |
 | Export population events | Every gated event in all channels as uncompensated or compensated values. Includes source filename/hash and zero-based source-event index. Display transforms are not applied to these CSV values. |

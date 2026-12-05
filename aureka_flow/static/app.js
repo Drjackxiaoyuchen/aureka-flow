@@ -211,6 +211,10 @@ async function refresh(options = {}) {
   const data = await json('/api/state');
   const oldIds = new Set(state.samples.map(s => s.id));
   state.samples = data.samples; state.gates = data.gates;
+  state.gateOverrides=data.gate_overrides||[];
+  const loadedHashes=new Set(state.samples.map(s=>s.sha256)),missingOverrides=new Set(state.gateOverrides.filter(o=>!loadedHashes.has(o.source_sha256)).map(o=>o.source_sha256));
+  $('sample-override-note').hidden=!state.gateOverrides.length;
+  $('sample-override-note').textContent=`${state.gateOverrides.length} source-specific gate adjustments${missingOverrides.size?` · ${missingOverrides.size} source files missing; reload exact FCS bytes to restore their adjustments.`:'. Adjusted gates are marked on the selected sample.'}`;
   state.sampleGroups=data.sample_groups||[];state.groupRevision=data.group_revision||0;
   $('gate-save-status').hidden=true;
   state.workspace=data.workspace;state.capabilities=data.capabilities;state.gateHistory=data.gate_history;
@@ -260,6 +264,14 @@ function density(x,y) {
   return keys.map(k=>Math.log1p(bins.get(k)));
 }
 function sameAxis(a,b) {return !!a&&!!b&&a.channel === b.channel && ['kind','t','m','w','a'].every(k=>a.transform[k] === b.transform[k]);}
+function sampleGateOverride(name,uid=state.selected){
+  const hash=state.samples.find(s=>s.id===uid)?.sha256;
+  return (state.gateOverrides||[]).find(o=>o.source_sha256===hash&&o.gate_name===name);
+}
+function sampleGate(gate,uid=state.selected){
+  const override=sampleGateOverride(gate.name,uid);
+  return override?{...gate,...(override.bounds?{bounds:override.bounds}:{vertices:override.vertices})}:gate;
+}
 function gateShapes(view) {
   const spec=viewSpec(), shapes=[], annotations=[];
   if (!view.display_count||view.context) return {shapes,annotations};
@@ -267,7 +279,7 @@ function gateShapes(view) {
   let xmin=hist?view.histogram.edges[0]:Infinity,xmax=hist?view.histogram.edges.at(-1):-Infinity,ymin=Infinity,ymax=-Infinity;
   if(!hist)for(let i=0;i<view.x.length;i++){xmin=Math.min(xmin,view.x[i]);xmax=Math.max(xmax,view.x[i]);ymin=Math.min(ymin,view.y[i]);ymax=Math.max(ymax,view.y[i]);}
   const dx=(xmax-xmin||1)*.08,dy=(ymax-ymin||1)*.08;
-  for(const gate of state.gates) {
+  for(const gate of state.gates.map(g=>sampleGate(g))) {
     if(gate.kind==='boolean')continue;
     if(gate.parent!==state.population || gate.compensation!==spec.compensation || !sameAxis(gate.x,spec.x)) continue;
     const range=gate.kind==='range'||(gate.kind==='rectangle'&&gate.bounds[2]===null&&gate.bounds[3]===null);
@@ -327,7 +339,7 @@ async function renderPlot(view) {
   if(view.context)$('display-note').textContent+=` · Gray ancestor: ${fmt(view.context.population_count)} events${isHistogram()?($('histogram-normalization').value==='percent'?' · % denominator: finite ancestor events':''):` (${fmt(view.context.display_count)} displayed)`}`;
 }
 function renderPopulations(view) {
-  $('populations').innerHTML=view.populations.map(p=>`<div class="population-row ${p.name===state.population?'active':''}"><button class="population-item" data-pop="${esc(p.name)}" style="padding-left:${8+Math.min(p.depth,6)*10}px"><span class="pop-name">${p.depth?'↳':'◉'} ${esc(p.label)}</span><span class="pop-value">${fmt(p.count)}<small>${pct(p.percent_parent)} parent</small></span></button>${p.name!=='root'?`${state.capabilities?.gate_editing?`<button class="edit-gate" data-edit-gate="${esc(p.name)}" aria-label="Edit ${esc(p.name)}">Edit</button>`:''}${state.capabilities?.gate_copy?`<button class="copy-gate" data-copy-gate="${esc(p.name)}" aria-label="Copy ${esc(p.name)}">Copy</button>`:''}<button class="delete-gate" data-gate="${esc(p.name)}" aria-label="Delete ${esc(p.name)} and its children">×</button>`:''}</div>`).join('');
+  $('populations').innerHTML=view.populations.map(p=>`<div class="population-row ${p.name===state.population?'active':''}"><button class="population-item" data-pop="${esc(p.name)}" style="padding-left:${8+Math.min(p.depth,6)*10}px"><span class="pop-name">${p.depth?'↳':'◉'} ${esc(p.label)}${p.sample_override?' <small class="sample-override-badge">Sample adjustment</small>':''}</span><span class="pop-value">${fmt(p.count)}<small>${pct(p.percent_parent)} parent</small></span></button>${p.name!=='root'?`${state.capabilities?.gate_editing?`<button class="edit-gate" data-edit-gate="${esc(p.name)}" aria-label="Edit ${esc(p.name)}">Edit</button>`:''}${state.capabilities?.gate_copy?`<button class="copy-gate" data-copy-gate="${esc(p.name)}" aria-label="Copy ${esc(p.name)}">Copy</button>`:''}<button class="delete-gate" data-gate="${esc(p.name)}" aria-label="Delete ${esc(p.name)} and its children">×</button>`:''}</div>`).join('');
   $('populations').querySelectorAll('[data-edit-gate]').forEach(el=>el.onclick=()=>openGateEdit(el.dataset.editGate));
   $('populations').querySelectorAll('[data-copy-gate]').forEach(el=>el.onclick=()=>openGateCopy(el.dataset.copyGate));
   $('populations').querySelectorAll('[data-pop]').forEach(el=>el.onclick=()=>run(async()=>{
@@ -369,8 +381,18 @@ function openGateEdit(name) {
   if(gate.kind==='boolean'){openBoolean(name);return;}
   resetGatePlot();
   state.gateEdit={name,revision:state.gateHistory.revision,sampleId:state.selected};
+  $('edit-gate-scope-control').hidden=!state.capabilities?.gate_overrides;
+  $('edit-gate-scope').value=sampleGateOverride(name)?'sample':'shared';
+  loadGateEditScope();$('gate-edit-dialog').showModal();
+}
+function loadGateEditScope() {
+  resetGatePlot();
+  const edit=state.gateEdit,base=state.gates.find(g=>g.name===edit.name),only=$('edit-gate-scope').value==='sample';
+  const gate=only?sampleGate(base,edit.sampleId):base,name=gate.name,source=state.samples.find(s=>s.id===edit.sampleId);
   $('edit-gate-name').value=name;
-  $('edit-gate-context').textContent=`Shared strategy · Parent: ${gate.parent==='root'?'All events':gate.parent} · ${gate.kind} · ${compensationLabel(gate.compensation)}. All compatible samples and descendants are recalculated.`;
+  $('edit-gate-name').readOnly=only;
+  $('reset-gate-override').hidden=!only||!sampleGateOverride(name,edit.sampleId);
+  $('edit-gate-context').textContent=`${only?`This sample only · ${source.filename} · SHA-256 ${source.sha256.slice(0,16)}…`:'Shared default'} · Parent: ${gate.parent==='root'?'All events':gate.parent} · ${gate.kind} · ${compensationLabel(gate.compensation)}. ${only?'Only this source and its dependent populations are adjusted.':'Compatible samples and descendants use the default; existing sample adjustments are preserved.'}`;
   $('edit-gate-axes').textContent=[gate.x,gate.y].filter(Boolean).map((axis,i)=>`${i?'Y':'X'}: ${axis.channel} · ${axis.transform.kind} (T=${axis.transform.t}, M=${axis.transform.m}, W=${axis.transform.w}, A=${axis.transform.a})`).join('\n');
   $('edit-gate-bounds').hidden=gate.kind==='polygon';
   $('edit-gate-polygon').hidden=gate.kind!=='polygon';
@@ -380,7 +402,6 @@ function openGateEdit(name) {
   });
   $('edit-vertices').value=(gate.vertices||[]).map(p=>p.join(', ')).join('\n');
   $('edit-gate-error').textContent='';
-  $('gate-edit-dialog').showModal();
 }
 function gateEditGeometry() {
   const gate=state.gates.find(g=>g.name===state.gateEdit.name);
@@ -446,7 +467,7 @@ async function showGatePlot() {
   }catch(error){$('edit-gate-error').textContent=error.message;throw error;}
 }
 async function saveGateEdit() {
-  const edit={revision:state.gateEdit.revision,name:$('edit-gate-name').value.trim()};
+  const edit={revision:state.gateEdit.revision,name:$('edit-gate-name').value.trim(),scope:$('edit-gate-scope').value};
   try {
     const {kind,...geometry}=gateEditGeometry();Object.assign(edit,geometry);
     const result=await json(`/api/gates/${encodeURIComponent(state.gateEdit.name)}?sample_id=${encodeURIComponent(state.gateEdit.sampleId)}`,edit,'PUT');
@@ -454,7 +475,7 @@ async function saveGateEdit() {
     const comparisonOption=Array.from($('compare-population').options).find(option=>option.value===state.gateEdit.name);
     if(comparisonOption){comparisonOption.value=result.name;comparisonOption.textContent=result.name;}
     $('gate-edit-dialog').close();state.dirty=true;await refresh();
-    notice(`“${result.name}” updated · ${fmt(result.count)} events in this sample. Descendants and other compatible samples use the updated gate. Undo is available in Saved populations.`);
+    notice(`“${result.name}” updated · ${fmt(result.count)} events in this sample. ${result.scope==='sample'?'Geometry saved for this FCS source only.':'Shared default saved; sample adjustments are preserved.'} Dependent populations are recalculated. Undo is available in Saved populations.`);
   }catch(error){$('edit-gate-error').textContent=error.message;throw error;}
 }
 async function navigateGateHistory(direction) {
@@ -558,7 +579,7 @@ function renderSampleGroups() {
   const group=selectedSampleGroup(),missing=group?.source_hashes.filter(h=>!hashes.has(h)).length||0;
   $('apply-sample-group').disabled=!!state.busy||!group||!group.source_hashes.length||!!missing;
   for(const id of ['replace-sample-group','delete-sample-group'])$(id).disabled=!!state.busy||!group;
-  $('sample-group-note').textContent=group?`${group.source_hashes.length-missing} loaded / ${group.source_hashes.length} saved sources${missing?` · ${missing} missing; upload the exact FCS sources before applying.`:groupMatchesChecked(group)?' · Checked selection matches.':' · Checked selection differs; Apply restores the saved members.'} Shared gates stay unchanged.`:'Save checked samples as reusable, source-bound groups. Samples may belong to multiple groups; all groups use the shared gate strategy.';
+  $('sample-group-note').textContent=group?`${group.source_hashes.length-missing} loaded / ${group.source_hashes.length} saved sources${missing?` · ${missing} missing; upload the exact FCS sources before applying.`:groupMatchesChecked(group)?' · Checked selection matches.':' · Checked selection differs; Apply restores the saved members.'} Shared gates stay unchanged.`:'Save checked samples as reusable, source-bound groups. Samples may belong to multiple groups; all groups use the shared strategy with saved per-sample adjustments.';
 }
 function openSampleGroup(replace=false) {
   const group=selectedSampleGroup();if(replace&&!group)return;
@@ -596,7 +617,8 @@ function renderCompareChecks() {
   }));
 }
 function renderStats(rows) {
-  $('stats-body').innerHTML=rows.map(row=>row.error?`<tr class="error-row"><td>${esc(row.sample)}</td><td colspan="6">${esc(row.error)}</td></tr>`:`<tr><td>${esc(row.sample)}</td><td title="${esc(row.path||row.population)}">${esc(row.population==='root'?'All events':row.population)}${row.parent?`<small class="table-parent">Parent: ${esc(row.parent==='root'?'All events':row.parent)}</small>`:''}</td><td>${fmt(row.count)}</td><td>${pct(row.percent_total)}</td><td>${pct(row.percent_parent)}</td><td>${fmt(row.median_x)}</td><td>${fmt(row.median_y)}</td></tr>`).join('');
+  const adjustment=row=>{const names=JSON.parse(row.sample_gate_overrides||'[]');return names.length?`<small class="table-parent sample-override-badge">Adjusted: ${names.map(esc).join(', ')}</small>`:'';};
+  $('stats-body').innerHTML=rows.map(row=>row.error?`<tr class="error-row"><td>${esc(row.sample)}</td><td colspan="6">${esc(row.error)}</td></tr>`:`<tr><td>${esc(row.sample)}${adjustment(row)}</td><td title="${esc(row.path||row.population)}">${esc(row.population==='root'?'All events':row.population)}${row.parent?`<small class="table-parent">Parent: ${esc(row.parent==='root'?'All events':row.parent)}</small>`:''}</td><td>${fmt(row.count)}</td><td>${pct(row.percent_total)}</td><td>${pct(row.percent_parent)}</td><td>${fmt(row.median_x)}</td><td>${fmt(row.median_y)}</td></tr>`).join('');
   $('stats-caption').textContent=`${rows.length} rows · all gated events · medians use the selected channel transforms`;
 }
 async function updateComparison() {
@@ -697,6 +719,12 @@ async function saveGate() {
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
 }
 function bind() {
+  $('edit-gate-scope').onchange=loadGateEditScope;
+  $('reset-gate-override').onclick=()=>run(async()=>{
+    const edit=state.gateEdit;
+    await json(`/api/gates/${encodeURIComponent(edit.name)}/override?sample_id=${encodeURIComponent(edit.sampleId)}`,{revision:edit.revision},'DELETE');
+    $('gate-edit-dialog').close();state.dirty=true;await refresh();notice('This sample now uses the shared gate geometry. Descendants are recalculated; Undo is available.');
+  });
   $('sample-group').onchange=renderSampleGroups;
   $('apply-sample-group').onclick=()=>run(applySampleGroup);
   $('save-sample-group').onclick=()=>openSampleGroup();
@@ -793,7 +821,7 @@ function bind() {
   });
   $('compare-population').onchange=()=>run(updateComparison);
   $('histogram-axis').onchange=()=>run(updateComparison);
-  $('save-project').onclick=()=>run(async()=>{await download('/api/project',undefined,'aureka-flow-project.json');state.dirty=false;notice('Project JSON exported. It includes sample groups, gate definitions, transform settings, FCS metadata and source hashes. Keep the original FCS files; event data are not embedded.');});
+  $('save-project').onclick=()=>run(async()=>{await download('/api/project',undefined,'aureka-flow-project.json');state.dirty=false;notice('Project JSON exported. It includes sample groups, shared gates, source-specific adjustments, transform settings, FCS metadata and source hashes. Keep the original FCS files; event data are not embedded.');});
   $('restore').onclick=()=>$('project-file').click();
   $('project-file').onchange=()=>run(async()=>{
     const file=$('project-file').files[0];if(!file)return;
