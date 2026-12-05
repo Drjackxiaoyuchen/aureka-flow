@@ -170,6 +170,19 @@ class GateCopySpec(GateRevisionSpec):
     include_children: bool = True
 
 
+class GateTemplateSpec(GateRevisionSpec):
+    group_revision: int = Field(ge=0)
+    source_sample_id: str
+    gate_name: str = Field(min_length=1, max_length=80)
+    group_name: str = Field(min_length=1, max_length=80)
+    include_children: bool = True
+    policy: Literal["preserve", "replace"] = "preserve"
+
+
+class GateTemplateApplySpec(GateTemplateSpec):
+    review_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class ComparisonSpec(StrictModel):
     sample_ids: list[str] = Field(min_length=1, max_length=24)
     sample_group: str | None = None
@@ -229,6 +242,14 @@ class GateOverrideSpec(StrictModel):
     gate_name: str = Field(min_length=1, max_length=80)
     bounds: tuple[float | None, float | None, float | None, float | None] | None = None
     vertices: list[tuple[float, float]] | None = Field(default=None, max_length=1000)
+    template_source_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+    @model_serializer(mode="wrap")
+    def serialize_override(self, handler):
+        data = handler(self)
+        if self.template_source_sha256 is None:
+            data.pop("template_source_sha256", None)
+        return data
 
     def geometry(self):
         return {"bounds": self.bounds} if self.bounds is not None else {"vertices": self.vertices}
@@ -254,7 +275,7 @@ def validate_gate_overrides(gates, overrides):
 
 class ProjectSpec(StrictModel):
     format: Literal["aureka-flow-project"]
-    schema_version: Literal[1, 2, 3, 4, 5, 6, 7]
+    schema_version: Literal[1, 2, 3, 4, 5, 6, 7, 8]
     gates: list[GateSpec] = Field(default_factory=list, max_length=100)
     created_at: str | None = None
     software: dict = Field(default_factory=dict)
@@ -267,6 +288,8 @@ class ProjectSpec(StrictModel):
     @model_validator(mode="after")
     def valid_workspace(self):
         validate_gate_overrides(self.gates, self.gate_overrides)
+        if any(o.template_source_sha256 for o in self.gate_overrides) and self.schema_version < 8:
+            raise ValueError("Template source provenance requires project schema 8.")
         if self.gate_overrides and self.schema_version < 7:
             raise ValueError("Sample gate overrides require project schema 7.")
         SampleGroupsSpec(revision=0, groups=self.sample_groups)
@@ -434,6 +457,11 @@ class AnalysisEngine:
             gate = by_name[name]
             pending.extend([gate.parent, *(gate.operands or [])])
         return [o.gate_name for o in self.gate_overrides if o.source_sha256 == rec.digest and o.gate_name in required]
+
+    def population_template_sources(self, rec, population):
+        names = set(self.population_override_names(rec, population))
+        return {o.gate_name: o.template_source_sha256 for o in self.gate_overrides
+                if o.source_sha256 == rec.digest and o.gate_name in names and o.template_source_sha256}
 
     def strategy(self, gates=None, rec=None, overrides=None):
         gates = self.effective_gates(rec, gates, overrides)
@@ -616,6 +644,83 @@ class AnalysisEngine:
         result = self.strategy(rec=rec, overrides=overrides).gate_sample(rec.sample)
         self.set_gates(self.gates, remember=True, overrides=overrides)
         return {"name": name, "count": int(result.get_gate_count(name)), "scope": "shared"}
+
+    def _plan_gate_template(self, spec):
+        self._check_gate_revision(spec.revision)
+        if spec.group_revision != self.group_revision:
+            raise ValueError("Sample groups changed. Refresh and review the template again.")
+        source = self.record(spec.source_sample_id)
+        self.validate_sample(source)
+        root = next((g for g in self.gates if g.name == spec.gate_name), None)
+        if root is None or root.kind == "boolean":
+            raise ValueError("Choose a saved geometric gate as the template root.")
+        group = next((g for g in self.sample_groups if g.name == spec.group_name), None)
+        if group is None or not group.source_hashes:
+            raise ValueError("Choose a nonempty saved sample group.")
+        loaded = {r.digest: r for r in self.samples.values()}
+        if any(h not in loaded for h in group.source_hashes):
+            raise ValueError("Upload every exact FCS source in the group before applying a template.")
+        targets = [loaded[h] for h in group.source_hashes if h != source.digest]
+        if not targets:
+            raise ValueError("Choose a group containing another loaded source.")
+        selected = {root.name}
+        if spec.include_children:
+            for gate in self.gates:
+                if gate.parent in selected:
+                    selected.add(gate.name)
+        definitions = [g for g in self.effective_gates(source) if g.name in selected and g.kind != "boolean"]
+        proposed = {(o.source_sha256, o.gate_name): o.model_copy(deep=True) for o in self.gate_overrides}
+        actions = {}
+        for target in targets:
+            actions[target.digest] = {"written": [], "preserved": [], "unchanged": []}
+            for gate in definitions:
+                key = (target.digest, gate.name)
+                existing = proposed.get(key)
+                if existing is not None and spec.policy == "preserve":
+                    actions[target.digest]["preserved"].append(gate.name)
+                    continue
+                geometry = {"vertices": gate.vertices} if gate.kind == "polygon" else {"bounds": gate.bounds}
+                override = GateOverrideSpec(source_sha256=target.digest, gate_name=gate.name,
+                                            template_source_sha256=source.digest, **geometry)
+                action = "unchanged" if existing == override else "written"
+                actions[target.digest][action].append(gate.name)
+                proposed[key] = override
+        overrides = list(proposed.values())
+        if len(overrides) > 2400:
+            raise ValueError("Template would exceed the limit of 2400 sample gate overrides.")
+        validate_gate_overrides(self.gates, overrides)
+        rows = []
+        for rec in targets:
+            self.validate_sample(rec)
+            before = self.results(rec)
+            after = self.strategy(rec=rec, overrides=overrides).gate_sample(rec.sample)
+            rows.append({"sample_id": rec.uid, "filename": rec.filename, "sha256": rec.digest,
+                         **actions[rec.digest],
+                         "before_count": int(before.get_gate_count(root.name)),
+                         "after_count": int(after.get_gate_count(root.name)),
+                         "populations": [{"name": g.name, "before_count": int(before.get_gate_count(g.name)),
+                                          "after_count": int(after.get_gate_count(g.name))}
+                                         for g in self.gates if g.name in selected]})
+        plan = {"source": {"filename": source.filename, "sha256": source.digest},
+                "group_name": group.name, "gate_name": root.name, "policy": spec.policy,
+                "include_children": spec.include_children, "definitions": [g.model_dump() for g in definitions],
+                "source_in_group_kept": source.digest in group.source_hashes, "targets": rows}
+        binding = {"request": spec.model_dump(exclude={"review_sha256"}), "plan": plan,
+                   "overrides": [o.model_dump() for o in overrides]}
+        plan["review_sha256"] = hashlib.sha256(json.dumps(binding, sort_keys=True,
+            separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+        return plan, overrides
+
+    def preview_gate_template(self, spec):
+        plan, _ = self._plan_gate_template(spec)
+        return plan
+
+    def apply_gate_template(self, spec):
+        plan, overrides = self._plan_gate_template(spec)
+        if plan["review_sha256"] != spec.review_sha256:
+            raise ValueError("The reviewed template changed. Review the current targets and settings again.")
+        self.set_gates(self.gates, overrides=overrides, remember=True)
+        return {**plan, "applied": True, "gate_history": self.gate_history()}
 
     def navigate_gate_history(self, direction, revision):
         self._check_gate_revision(revision)
@@ -829,6 +934,7 @@ class AnalysisEngine:
             row = {"sample": rec.filename, "sample_id": uid, "sha256": rec.digest,
                    "origin": rec.origin, "population": spec.population,
                    "sample_gate_overrides": json.dumps(self.population_override_names(rec, spec.population)),
+                   "gate_template_sources": json.dumps(self.population_template_sources(rec, spec.population)),
                    "compensation": spec.compensation, "x_channel": spec.x.channel,
                    "x_transform": json.dumps(spec.x.transform.model_dump(), sort_keys=True),
                    "y_channel": spec.y.channel if spec.y else None,
@@ -896,6 +1002,7 @@ class AnalysisEngine:
                     yf = y[mask & np.isfinite(y)] if y is not None else np.array([])
                     rows.append({**base, "population": name, "parent": parent, "path": paths[name],
                         "sample_gate_overrides": json.dumps(self.population_override_names(rec, name)),
+                        "gate_template_sources": json.dumps(self.population_template_sources(rec, name)),
                         "count": population["count"], "total_events": rec.sample.event_count,
                         "percent_total": population["percent_total"], "percent_parent": population["percent_parent"],
                         "median_x": finite_number(np.median(xf)) if len(xf) else None,
@@ -908,7 +1015,7 @@ class AnalysisEngine:
 
     def project(self):
         return {
-            "format": "aureka-flow-project", "schema_version": 7 if self.gate_overrides else 6 if self.sample_groups else 5 if any(g.kind == "ellipse" for g in self.gates) else 4 if any(g.kind == "boolean" for g in self.gates) else 3 if self.workspace else 2 if any(g.kind == "range" for g in self.gates) else 1,
+            "format": "aureka-flow-project", "schema_version": 8 if any(o.template_source_sha256 for o in self.gate_overrides) else 7 if self.gate_overrides else 6 if self.sample_groups else 5 if any(g.kind == "ellipse" for g in self.gates) else 4 if any(g.kind == "boolean" for g in self.gates) else 3 if self.workspace else 2 if any(g.kind == "range" for g in self.gates) else 1,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "software": {"aureka_flow": __version__, "flowkit": fk.__version__, "python": platform.python_version()},
             "samples": [{**rec.info(), "fcs_metadata": rec.sample.get_metadata()} for rec in self.samples.values()],
@@ -977,6 +1084,8 @@ class AnalysisEngine:
         root.insert(0, etree.Comment(labels.replace("--", "- -")))
         if rec is not None and self.gate_overrides:
             provenance = json.dumps({"source_sha256": rec.digest,
-                                     "sample_gate_overrides": [o.gate_name for o in self.gate_overrides if o.source_sha256 == rec.digest]}, ensure_ascii=False)
+                                     "sample_gate_overrides": [o.gate_name for o in self.gate_overrides if o.source_sha256 == rec.digest],
+                                     "template_sources": {o.gate_name: o.template_source_sha256 for o in self.gate_overrides
+                                                          if o.source_sha256 == rec.digest and o.template_source_sha256}}, ensure_ascii=False)
             root.insert(1, etree.Comment((" Effective sample strategy: " + provenance + " ").replace("--", "- -")))
         return etree.tostring(root, encoding="UTF-8", xml_declaration=True, pretty_print=True), mapping

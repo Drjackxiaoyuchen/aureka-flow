@@ -25,3 +25,7 @@ The group-labelled comparison, table, manifest-template and report APIs reject m
 Try `python examples/verify_sample_groups.py` in the installed development environment for a deterministic, explicitly synthetic full-event reference. It checks source rebinding after a project round trip, independent gate membership/statistics, display sampling and rejection of substituted group members.
 
 See the [implementation record](research/runs/2026-12-03-sample-groups.md) and [independent review](research/runs/2026-12-04-sample-groups-review.md) for evidence and remaining instrument limits.
+
+## Apply saved geometry to a group
+
+The [group gate guide](GROUP_GATE_TEMPLATES.md) covers reviewed one-time application, children, keep/replace choices, undo/redo and source provenance. Groups remain named selections; no live synchronization is enabled.

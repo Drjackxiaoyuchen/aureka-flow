@@ -36,6 +36,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Adjust saved gates | Edit → Adjust on plot: move gates, resize rectangles/ellipses, move polygon vertices or range endpoints; explicit Save/Cancel and undo/redo. [Editing guide](docs/GRAPHICAL_GATE_EDITING.md). |
 | Adjust one sample | Edit scope → This sample only; source-bound geometry, dependent counts, reset to shared and undo/redo. [Per-sample gates](docs/SAMPLE_GATE_OVERRIDES.md). |
 | Copy gate branches | Copy a gate and its children by default, choose a destination parent, or copy a single gate; independent definitions and one-step undo/redo. [Drawing/copy guide](docs/DRAWING_AND_COPY.md). |
+| Apply gates to a group | Preview a saved gate and its children on a named group; keep or replace source adjustments, then apply in one undoable step. [Group gate guide](docs/GROUP_GATE_TEMPLATES.md). |
 | Combine populations | AND/OR/NOT of saved sibling populations, editable operands, full-event counts, dependency-aware deletion and undo/redo; [Boolean guide](docs/BOOLEAN_GATES.md). |
 | Analyze expression × binding | Four threshold quadrants plus an overlapping Expression+ range population. |
 | Choose coordinates | Any FCS channel on X/Y, swap axes, independent Linear/Logicle/Asinh scales and manual display ranges with Auto/Zoom/Pan; each gate retains its own settings. [Axis controls](docs/AXIS_CONTROLS.md). |

@@ -375,6 +375,47 @@ function updateGateHistoryControls() {
   for(const direction of ['undo','redo'])$('gate-'+direction).disabled=!!state.busy||!state.gateHistory?.[direction];
   $('boolean-create').hidden=!state.capabilities?.boolean_gates;
   $('boolean-create').disabled=!!state.busy||!state.selected||!state.gates.length;
+  $('open-gate-template').hidden=!state.capabilities?.gate_templates;
+  $('open-gate-template').disabled=!!state.busy||!current()||!state.gates.some(g=>g.kind!=='boolean')||!state.sampleGroups?.length;
+  updateGateTemplateControls();
+}
+
+function updateGateTemplateControls(){
+  $('apply-gate-template').disabled=!!state.busy||!state.templatePlan;
+  $('gate-template-dialog').querySelectorAll('select,input').forEach(el=>el.disabled=!!state.busy);
+}
+function invalidateGateTemplate(){
+  state.templatePlan=null;$('gate-template-review').innerHTML='';$('gate-template-error').textContent='';updateGateTemplateControls();
+}
+function openGateTemplate(){
+  const source=current();if(!source||!state.sampleGroups?.length)return;
+  state.templateEdit={revision:state.gateHistory.revision,group_revision:state.groupRevision,source_sample_id:source.id};
+  $('gate-template-source').textContent=`Saved geometry from ${source.filename} · SHA-256 ${source.sha256.slice(0,16)}…`;
+  $('gate-template-gate').innerHTML=state.gates.filter(g=>g.kind!=='boolean').map(g=>`<option value="${esc(g.name)}">${esc(g.name)}</option>`).join('');
+  if(state.gates.some(g=>g.name===state.population&&g.kind!=='boolean'))$('gate-template-gate').value=state.population;
+  $('gate-template-group').innerHTML=state.sampleGroups.map(g=>`<option value="${esc(g.name)}">${esc(g.name)} · ${g.source_hashes.length} sources</option>`).join('');
+  $('gate-template-policy').value='preserve';$('gate-template-children').checked=true;
+  invalidateGateTemplate();$('gate-template-dialog').showModal();
+}
+function gateTemplateSpec(){return {...state.templateEdit,gate_name:$('gate-template-gate').value,
+  group_name:$('gate-template-group').value,policy:$('gate-template-policy').value,include_children:$('gate-template-children').checked};}
+async function reviewGateTemplate(){
+  const spec=gateTemplateSpec();invalidateGateTemplate();updateGateTemplateControls();
+  try{
+    const plan=await json('/api/gate-template/preview',spec);if(!$('gate-template-dialog').open)return;
+    state.templatePlan={spec,review_sha256:plan.review_sha256};
+    const n=plan.targets.reduce((sum,r)=>sum+r.written.length,0);
+    $('gate-template-review').innerHTML=`<p>${plan.definitions.length} geometric definitions · ${plan.targets.length} target sources · ${n} definitions to write. ${plan.source_in_group_kept?'The source is also in the group and stays unchanged.':''}</p><p>Root-population event counts below use full events. Child and Boolean dependents are recalculated within each target’s existing parent.</p><table><thead><tr><th>Target</th><th>Before → After</th><th>Write / Keep / Same</th></tr></thead><tbody>${plan.targets.map(r=>`<tr><td>${esc(r.filename)}<small class="table-parent">SHA-256 ${esc(r.sha256.slice(0,16))}…</small></td><td>${fmt(r.before_count)} → ${fmt(r.after_count)}</td><td>${r.written.length} / ${r.preserved.length} / ${r.unchanged.length}</td></tr>`).join('')}</tbody></table>`;
+  }catch(error){$('gate-template-error').textContent=error.message;throw error;}
+}
+async function applyGateTemplate(){
+  const reviewed=state.templatePlan;if(!reviewed)throw new Error('Review the current application first.');
+  updateGateTemplateControls();
+  try{
+    const result=await json('/api/gate-template/apply',{...reviewed.spec,review_sha256:reviewed.review_sha256});
+    $('gate-template-dialog').close();state.dirty=true;await refresh();
+    notice(`Saved gate geometry applied to ${result.targets.length} sources in “${result.group_name}”. Shared defaults and the source are retained. Undo reverses the whole application.`);
+  }catch(error){$('gate-template-error').textContent=error.message;throw error;}
 }
 function openGateEdit(name) {
   const gate=state.gates.find(g=>g.name===name);if(!gate||state.busy)return;
@@ -719,6 +760,12 @@ async function saveGate() {
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
 }
 function bind() {
+  $('open-gate-template').onclick=openGateTemplate;
+  $('review-gate-template').onclick=()=>run(reviewGateTemplate,'Reviewing group gate geometry…');
+  $('apply-gate-template').onclick=()=>run(applyGateTemplate,'Applying reviewed gate geometry…');
+  $('cancel-gate-template').onclick=()=>$('gate-template-dialog').close();
+  $('gate-template-dialog').addEventListener('close',()=>{state.templatePlan=null;});
+  for(const id of ['gate-template-gate','gate-template-group','gate-template-policy','gate-template-children'])$(id).onchange=invalidateGateTemplate;
   $('edit-gate-scope').onchange=loadGateEditScope;
   $('reset-gate-override').onclick=()=>run(async()=>{
     const edit=state.gateEdit;

@@ -93,6 +93,7 @@ def experiment_inputs(engine, spec, manifest=None):
                                        "selection": "all_events" if spec.population == "root" else "saved_browser_population",
                                        "population": spec.population, "gates": chain,
                                        "sample_gate_overrides": engine.population_override_names(rec, spec.population),
+                                       "gate_template_sources": engine.population_template_sources(rec, spec.population),
                                        "selected_event_ranges": _ranges(indices),
                                        "range_semantics": "start_inclusive_end_exclusive",
                                        "event_identity": "zero_based_original_FCS_DATA_order",
