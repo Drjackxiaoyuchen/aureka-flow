@@ -6,9 +6,9 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
-- Source-specific geometry overrides for range/rectangle/ellipse/polygon gates, explicit shared/sample edit scope, reset and bounded history. Descendants and Boolean membership use each source’s effective strategy; schema-7 projects, CSV/report provenance and source-specific GatingML retain the settings. See the [guide](SAMPLE_GATE_OVERRIDES.md) and [4 December implementation](research/runs/2026-12-04-sample-gate-overrides.md).
+- Source-specific geometry overrides for range/rectangle/ellipse/polygon gates, explicit shared/sample edit scope, reset and bounded history. Descendants and Boolean membership use each source’s effective strategy; schema-7 projects, CSV/report provenance and source-specific GatingML retain the settings. See the [guide](SAMPLE_GATE_OVERRIDES.md), [4 December implementation](research/runs/2026-12-04-sample-gate-overrides.md) and [5 December independent review](research/runs/2026-12-05-sample-overrides-review.md), including an executable full-event reference and real downloaded-project replay.
 
-- Independent source-bound group review: fresh browser download/new-session HTTP replay, exact-hash member recovery and an executable 90,000-event reference with independent masks/medians, limited display sampling and missing-member rejection. See the [4 December record](research/runs/2026-12-04-sample-groups-review.md). Per-sample gate overrides remain the next workflow priority.
+- Independent source-bound group review: fresh browser download/new-session HTTP replay, exact-hash member recovery and an executable 90,000-event reference with independent masks/medians, limited display sampling and missing-member rejection. See the [4 December record](research/runs/2026-12-04-sample-groups-review.md). Source-specific geometry is documented above; explicit template application to named selections is the next workflow priority.
 
 - Named, overlapping sample groups for comparisons and reports, bound to exact FCS SHA-256 sources. Project schema 6 retains missing members across sessions; group-labelled APIs reject partial/replaced selections. Groups keep the existing shared gate strategy. See the [group guide](SAMPLE_GROUPS.md) and [3 December record](research/runs/2026-12-03-sample-groups.md).
 
