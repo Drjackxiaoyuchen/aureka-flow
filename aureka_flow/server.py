@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__, config
 from .demo import demo_files
-from .engine import ComparisonSpec, GateCopySpec, GateEditSpec, GateRevisionSpec, GateSpec, ProjectSpec, QuadrantsSpec, SampleGroupsSpec, ROOT, ViewSpec
+from .engine import ComparisonSpec, GateCopySpec, GateEditSpec, GateRevisionSpec, GateSpec, GateTemplateSpec, GateTemplateApplySpec, ProjectSpec, QuadrantsSpec, SampleGroupsSpec, ROOT, ViewSpec
 from .sessions import ServerBusy, SessionStore
 from .request_limits import RequestBodyLimit
 from .archive_intake import fcs_archive, read_member
@@ -111,7 +111,7 @@ def state(request: Request):
                 "capabilities": {"plot_types": ["scatter", "histogram"], "range_gates": True,
                                  "backgating": True, "histogram_overlays": True, "population_table": True,
                                  "experiment_reports": True, "acquisition_qc": True, "bd_xml_import": True,
-                                 "gate_editing": True, "boolean_gates": True, "ellipse_gates": True, "gate_copy": True, "sample_groups": True, "gate_overrides": True},
+                                 "gate_editing": True, "boolean_gates": True, "ellipse_gates": True, "gate_copy": True, "sample_groups": True, "gate_overrides": True, "gate_templates": True},
                 "workspace": {"id": request.state.workspace.public_id, "mode": "server" if config.SERVER_MODE else "local",
                               "idle_timeout_seconds": sessions.ttl},
                 "limits": {"file_bytes": config.MAX_FILE_BYTES, "session_bytes": config.MAX_TOTAL_BYTES, "samples": 24},
@@ -290,6 +290,20 @@ def gate_history(direction: str, spec: GateRevisionSpec, request: Request):
     engine = engine_for(request)
     with engine.lock:
         return engine.navigate_gate_history(direction, spec.revision)
+
+
+@app.post("/api/gate-template/preview")
+def preview_gate_template(spec: GateTemplateSpec, request: Request):
+    engine = engine_for(request)
+    with engine.lock:
+        return engine.preview_gate_template(spec)
+
+
+@app.post("/api/gate-template/apply")
+def apply_gate_template(spec: GateTemplateApplySpec, request: Request):
+    engine = engine_for(request)
+    with engine.lock:
+        return engine.apply_gate_template(spec)
 
 
 @app.get("/api/project")

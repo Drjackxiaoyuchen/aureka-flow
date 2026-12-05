@@ -353,3 +353,7 @@ th,td{padding:12px}
 
 #edit-gate-scope-control{display:block;margin:12px 0}#edit-gate-scope{display:block;width:100%;margin:5px 0}#edit-gate-scope-control small{display:block;font-size:11px;line-height:1.6;color:var(--muted)}.sample-override-badge{display:block;color:#4200ac;font-size:9px;font-weight:600}.pop-name:has(.sample-override-badge){font-weight:600}
 .sample-override-note{margin:8px 16px;font-size:11px;line-height:1.6;color:var(--muted)}
+
+#gate-template-dialog{width:min(760px,94vw);max-height:92vh;overflow:auto}#gate-template-dialog p{font-size:12px;line-height:1.6}.template-settings{display:grid;grid-template-columns:1fr 1fr;gap:12px}.template-settings label{font-size:12px}.template-settings select{display:block;width:100%;margin-top:6px}#gate-template-review{overflow:auto}#gate-template-review table{width:100%;font-size:12px;margin:12px 0}#gate-template-error{color:#9d2343}@media(max-width:600px){.template-settings{grid-template-columns:1fr}}
+
+.template-settings .copy-check{display:flex;align-items:center;gap:10px;justify-content:flex-start}.template-settings .copy-check input{width:auto;flex:0 0 auto}

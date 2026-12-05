@@ -29,3 +29,7 @@ Analysis ZIPs contain a separate effective GatingML strategy for each selected s
 Try `python examples/verify_sample_overrides.py` in the installed development environment for a deterministic 90,000-event reference covering full-event parent/child/Boolean masks, unchanged defaults, project/GatingML replay, display sampling and reset/undo.
 
 These are Aureka project exceptions; they do not implement FlowJo `.wsp` customization import/export, synchronized group gates, automatic fitting or instrument/live control. Synthetic tests are documented in the [implementation ledger](research/runs/2026-12-04-sample-gate-overrides.md) and [independent review](research/runs/2026-12-05-sample-overrides-review.md), without claiming BD hardware or FlowJo event-level equivalence.
+
+## Apply saved geometry to a group
+
+The [group gate guide](GROUP_GATE_TEMPLATES.md) covers reviewed one-time application, children, keep/replace choices, undo/redo and source provenance. Groups remain named selections; no live synchronization is enabled.
