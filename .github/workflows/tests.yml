@@ -47,6 +47,7 @@ jobs:
       - run: python examples/analyze_synthetic.py
       - run: python examples/verify_sample_groups.py
       - run: python examples/verify_sample_overrides.py
+      - run: python examples/verify_group_templates.py
       - run: python -m aureka_flow workflow demo --output exports/workflow-demo
 
   container:
