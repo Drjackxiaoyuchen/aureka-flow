@@ -26,4 +26,4 @@ Comparison/population CSVs and experiment processing records include relevant `g
 
 ## Scope and evidence
 
-The [5 December ledger](research/runs/2026-12-05-group-gate-templates.md) separates synthetic event-mask/API/export checks, browser actions and the still-failing public FlowJo count qualification. This feature does not establish FlowJo event-level equivalence, authentic FACSMelody/FACSChorus compatibility, a live BD connection, automated gate fitting or full workspace interchange.
+The [5 December ledger](research/runs/2026-12-05-group-gate-templates.md) and [6 December independent acceptance](research/runs/2026-12-06-group-template-review.md) separate synthetic event-mask/API/export checks, browser actions and the still-failing public FlowJo count qualification. Run `PYTHONPATH=. python examples/verify_group_templates.py` for a deterministic 90,000-event keep/replace reference with independent masks, medians, project/GatingML replay and atomic missing-member rejection. This feature does not establish FlowJo event-level equivalence, authentic FACSMelody/FACSChorus compatibility, a live BD connection, automated gate fitting or full workspace interchange.
