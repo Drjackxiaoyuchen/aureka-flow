@@ -1,0 +1,26 @@
+# Reusable SVG and high-resolution PNG export
+
+Choose **Export plot · SVG / PNG** below an Explore plot, or **Export overlay · SVG / PNG** in Compare samples. The dialog captures the currently rendered figure. Changing export settings does not change gates, channels, transforms, compensation, analytical counts or the on-screen display sample.
+
+1. Choose **SVG** for vector marks, axes, labels and saved gate outlines, or **PNG** for a raster image.
+2. Set width, height, font size and optional title/note. Blank title uses the sample/population. Source/processing and sampling captions remain automatic. PNG supports 1×, 1.5×, 2× and 3× pixel scales; the summary shows actual pixel dimensions.
+3. Choose **Download figure · ZIP** and extract `plot.svg`/`plot.png` with `plot-record.json`.
+4. Use **Save export preset** / **Load export preset** to reuse formatting across plots. Presets contain format, dimensions, font, title and note only. They do not change axes, data, gates or source selection. Presets are JSON, limited to 8 KiB on import, with strict keys/version and text/dimension limits.
+
+## Vector output and scope
+
+The interactive scatter still uses WebGL for responsiveness. SVG export converts only its existing displayed trace to SVG scatter marks, including the original displayed coordinates/event indices; it does not select a new sample or expand to all events. Density coloring and saved gate shapes are retained. Backgate foreground/background layers retain their separately sampled indices. Unsaved drawings and editor drafts are not exported as saved gates.
+
+Single-sample histograms and comparison overlays use full finite population values and existing bins. Area normalization divides each source’s bin counts by its finite population count; modal normalization divides by that source’s largest bin count. A display window clips the picture, not the analytical counts or histogram construction. Current manual/zoomed axis ranges are retained in the figure record; the preset intentionally does not transfer them onto unrelated coordinates.
+
+Width is 800–2400, height 700–1800 and font size 10–24. PNG output is capped at 16 million pixels; the local ZIP is capped at 32 MB. Long titles/notes wrap; combinations leaving insufficient plot space are rejected. Pixel dimensions are explicit, without a promise of physical DPI metadata. Fonts remain text and depend on the receiving system; fonts are not embedded. Large point clouds can produce large SVGs, so PNG may be easier to use for dense plots.
+
+## The figure record
+
+Each ZIP has an image SHA-256 and a JSON record containing export settings, plot traces/coordinates, original displayed event indices where applicable, axis windows, source SHA-256 identities, full-event statistics, the calculation-time analysis specification/revision, effective gates (including source adjustments), template-origin mappings and any original XML workspace hash. Software versions and histogram bins/normalization are included. SVG also embeds the figure record in an XML metadata element; the sidecar adds the final image digest. Both files stay on your computer/browser download destination.
+
+This record describes the rendered snapshot; it is not a project or a full membership/workspace export. Keep project JSON, original FCS and any referenced XML for analytical replay, compensation lineage and complete event selection. The JSON includes plotted event coordinates/indices and source identifiers, so treat the package as an analysis artifact when sharing it. There is no external image-rendering service, trained model, new compensation pass or automatic gate fitting.
+
+## Validation and remaining work
+
+The [6 December ledger](research/runs/2026-12-06-plot-export.md) records actual browser downloads, standard ZIP/XML/PNG verification, vector-point counts, hashes and automated checks. These are synthetic validation results. Multi-panel report layouts, freely positioned annotations, PDF/TIFF export and exact FlowJo/BD compatibility remain separate work.
