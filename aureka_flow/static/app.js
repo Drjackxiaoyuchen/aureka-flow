@@ -4,7 +4,7 @@ const colors = ['#4200ac', '#6fc0a9', '#9270cf', '#3d328f', '#a6d7c8', '#b49ae2'
 const startup = new URLSearchParams(window.location.search);
 const state = {samples: [], gates: [], selected: startup.get('sample'), population: 'root', tab: 'explore',
   selection: null, tool: 'select', view: null, revision: 0, compareIds: new Set(), busy: 0, dirty: false};
-let gateDrawing, gatePlotEditor, drawingInfo=null;
+let gateDrawing, gatePlotEditor, drawingInfo=null, annotationPosition;
 const axisRanges=AurekaAxisRanges.create(),rangeBindings=new WeakMap();
 const drawingTools=[['box-tool','select'],['ellipse-tool','ellipse'],['lasso-tool','lasso'],['freehand-tool','freehand'],['zoom-tool','zoom'],['pan-tool','pan']];
 const fmt = v => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: 3});
@@ -759,11 +759,15 @@ async function saveGate() {
   notice(`“${result.name}” saved and selected · ${fmt(result.count)} events. Download this population's analysis, draw a child gate, or select All events to begin another gate.`);
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
 }
-function plotExportFieldIds(){return ['plot-export-format','plot-export-width','plot-export-height','plot-export-scale','plot-export-font','plot-export-heading','plot-export-note'];}
-function plotExportSettings(){return AurekaPlotExport.settings({schema_version:1,format:$('plot-export-format').value,
+function plotExportFieldIds(){return ['plot-export-format','plot-export-width','plot-export-height','plot-export-scale','plot-export-font','plot-export-heading','plot-export-note','plot-annotation-enabled','plot-annotation-text','plot-annotation-x','plot-annotation-y'];}
+function plotExportSettings(){return AurekaPlotExport.settings({schema_version:2,format:$('plot-export-format').value,
   width:Number($('plot-export-width').value),height:Number($('plot-export-height').value),scale:Number($('plot-export-scale').value),
-  font_size:Number($('plot-export-font').value),title:$('plot-export-heading').value,note:$('plot-export-note').value});}
+  font_size:Number($('plot-export-font').value),title:$('plot-export-heading').value,note:$('plot-export-note').value,
+  annotation_enabled:$('plot-annotation-enabled').checked,annotation_text:$('plot-annotation-text').value,
+  annotation_x:$('plot-annotation-x').valueAsNumber,annotation_y:$('plot-annotation-y').valueAsNumber});}
 function fillPlotExportSettings(s){
+  $('plot-annotation-enabled').checked=s.annotation_enabled;$('plot-annotation-text').value=s.annotation_text;
+  $('plot-annotation-x').value=s.annotation_x;$('plot-annotation-y').value=s.annotation_y;$('plot-annotation-details').open=s.annotation_enabled;
   for(const [id,key] of [['format','format'],['width','width'],['height','height'],['scale','scale'],['font','font_size'],['heading','title'],['note','note']])$('plot-export-'+id).value=s[key];
 }
 function updatePlotExportControls(){
@@ -772,8 +776,29 @@ function updatePlotExportControls(){
   try{const s=plotExportSettings();$('plot-export-scale').disabled=!!state.busy||s.format==='svg';
     $('plot-export-summary').textContent=s.format==='svg'?`${s.width} × ${s.height} SVG · displayed points exported as vector marks`:
       `${s.width*s.scale} × ${s.height*s.scale} PNG pixels · ${s.scale}× scale`;
-    $('download-plot-package').disabled=!!state.busy;
-  }catch(error){$('plot-export-error').textContent=error.message;$('download-plot-package').disabled=true;}
+    $('download-plot-package').disabled=!!state.busy;updateAnnotationPreview(s);
+  }catch(error){$('plot-export-error').textContent=error.message;$('download-plot-package').disabled=true;annotationPosition?.update();}
+}
+function updateAnnotationPreview(s){
+  $('annotation-preview-stage').hidden=!s.annotation_enabled;
+  $('annotation-preview-label').style.fontSize=s.font_size+'px';
+  if(!s.annotation_enabled||!$('plot-annotation-details').open)return;
+  if(state.annotationPreviewContext===state.plotExport){annotationPosition?.update();return;}
+  renderAnnotationPreview();
+}
+async function renderAnnotationPreview(){
+  if(state.annotationPreviewBusy||!state.plotExport||!$('plot-export-dialog').open)return;
+  const context=state.plotExport,graph=$('annotation-preview-chart');state.annotationPreviewBusy=true;
+  try{
+    const layout=AurekaPlotExport.copy(context.graph.layout);
+    delete layout.width;layout.height=360;layout.autosize=true;
+    layout.margin={l:60,r:20,t:45,b:55};layout.title={text:'Annotation position preview',font:{size:12}};
+    await Plotly.react(graph,AurekaPlotExport.copy(context.graph.data),layout,{staticPlot:true,displayModeBar:false,responsive:true});
+    if(!graph.dataset.annotationBound){graph.on('plotly_afterplot',()=>annotationPosition?.update());graph.dataset.annotationBound='true';}
+    if(context===state.plotExport)state.annotationPreviewContext=context;
+  }catch(error){$('plot-export-error').textContent='Position preview unavailable. You can still enter X/Y coordinates.';}
+  finally{state.annotationPreviewBusy=false;annotationPosition?.update();
+    if(context!==state.plotExport&&$('plot-export-dialog').open)renderAnnotationPreview();}
 }
 function openPlotExport(mode){
   if(state.busy)return;
@@ -818,6 +843,14 @@ async function exportPlotPackage(){
   }catch(error){$('plot-export-error').textContent=error.message;throw error;}
 }
 function bind() {
+  annotationPosition=AurekaAnnotationPosition.create({label:$('annotation-preview-label'),
+    geometry:()=>{const b=$('annotation-preview-chart')._fullLayout?._size;return b?{left:b.l,top:b.t,width:b.w,height:b.h}:{left:60,top:45,width:0,height:0};},
+    read:()=>({enabled:$('plot-annotation-enabled').checked,text:$('plot-annotation-text').value,
+      x:$('plot-annotation-x').valueAsNumber,y:$('plot-annotation-y').valueAsNumber}),
+    canMove:()=>!state.busy&&!state.annotationPreviewBusy&&state.annotationPreviewContext===state.plotExport,
+    onChange:p=>{$('plot-annotation-x').value=p.x;$('plot-annotation-y').value=p.y;updatePlotExportControls();}});
+  $('plot-annotation-details').ontoggle=()=>{if($('plot-export-dialog').open)updatePlotExportControls();};
+  window.addEventListener('resize',()=>annotationPosition.update());
   $('open-gate-template').onclick=openGateTemplate;
   $('review-gate-template').onclick=()=>run(reviewGateTemplate,'Reviewing group gate geometry…');
   $('apply-gate-template').onclick=()=>run(applyGateTemplate,'Applying reviewed gate geometry…');

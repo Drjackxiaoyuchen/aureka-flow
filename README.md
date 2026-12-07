@@ -49,7 +49,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Report an experiment | User-declared condition/replicate/batch metadata, comparability warnings and offline HTML/JSON/ZIP reports from exact saved gate membership. |
 | Run a reproducible batch | Explicit processing and sample manifests, source-bound external QC masks, fresh outputs and file-hash receipts via `aureka-flow-workflow`. |
 | Link decoded sort-seq counts | Explicit sample/bin/sequencing/variant identities with missing counts and read denominators preserved. |
-| Export editable figures | SVG vector points/gates/axes or high-resolution PNG, editable title/note, reusable export presets and a ZIP figure record with source hashes. [Export guide](docs/PLOT_EXPORT.md). |
+| Export editable figures | SVG vector points/gates/axes or high-resolution PNG, editable title/note, one draggable text callout with numeric X/Y and keyboard controls, reusable export presets and a ZIP figure record with source hashes. [Export guide](docs/PLOT_EXPORT.md). |
 | Save and reproduce | Gate-project JSON, GatingML, event/statistics CSVs and plot PNGs. |
 | Download an analysis | One ZIP containing statistics, optional gated events, project, GatingML and a provenance manifest. |
 | Share a server | Per-browser sessions, idle expiration, configurable budgets and Docker/Render deployment. |
@@ -194,6 +194,8 @@ python -m pip install -e '.[dev]'
 python -m pytest tests -q
 node tests/test_intake.mjs
 node tests/test_gating.mjs
+node tests/test_plot_export.mjs
+node tests/test_annotation_position.mjs
 node --check aureka_flow/static/app.js
 node --check aureka_flow/static/experiment.js
 python examples/analyze_synthetic.py
