@@ -49,6 +49,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Report an experiment | User-declared condition/replicate/batch metadata, comparability warnings and offline HTML/JSON/ZIP reports from exact saved gate membership. |
 | Run a reproducible batch | Explicit processing and sample manifests, source-bound external QC masks, fresh outputs and file-hash receipts via `aureka-flow-workflow`. |
 | Link decoded sort-seq counts | Explicit sample/bin/sequencing/variant identities with missing counts and read denominators preserved. |
+| Export editable figures | SVG vector points/gates/axes or high-resolution PNG, editable title/note, reusable export presets and a ZIP figure record with source hashes. [Export guide](docs/PLOT_EXPORT.md). |
 | Save and reproduce | Gate-project JSON, GatingML, event/statistics CSVs and plot PNGs. |
 | Download an analysis | One ZIP containing statistics, optional gated events, project, GatingML and a provenance manifest. |
 | Share a server | Per-browser sessions, idle expiration, configurable budgets and Docker/Render deployment. |
@@ -154,7 +155,7 @@ No automatic cell, singlet, viability or positive gates are inferred. Fluorescen
 | Export statistics | CSV with counts, percentages of total/parent, X/Y medians, transform settings, compensation, hashes and compatibility errors. |
 | Export population events | Every gated event in all channels as uncompensated or compensated values. Includes source filename/hash and zero-based source-event index. Display transforms are not applied to these CSV values. |
 | Export gates | GatingML 2.0 with XML-safe gate IDs and a comment mapping human names to those IDs. |
-| Download plot | PNG of the displayed dot plot or full-event histogram, including sample, population, compensation and display count. |
+| Export plot / overlay | SVG or high-resolution PNG plus a figure record in ZIP; current axis ranges, source hashes, full-event counts and displayed event identities are retained. |
 | Download analysis · ZIP | Statistics, optional full gated event CSVs, project JSON, GatingML, source hashes and settings for the current population and selected sample(s). |
 
 **Save project does not embed the FCS events.** Keep the source files and reload them when restoring a project. Save the project JSON alongside event/statistics exports to preserve the gate definitions.

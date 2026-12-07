@@ -38,6 +38,8 @@ jobs:
       - run: node tests/test_gating.mjs
       - run: node tests/test_axis_ranges.mjs
       - run: node tests/test_gate_editing.mjs
+      - run: node tests/test_plot_export.mjs
+      - run: node --check aureka_flow/static/plot-export.js
       - run: node --check aureka_flow/static/gate-editing.js
       - run: node --check aureka_flow/static/axis-ranges.js
       - run: node --check aureka_flow/static/app.js
@@ -48,6 +50,7 @@ jobs:
       - run: python examples/verify_sample_groups.py
       - run: python examples/verify_sample_overrides.py
       - run: python examples/verify_group_templates.py
+      - run: python examples/verify_plot_records.py
       - run: python -m aureka_flow workflow demo --output exports/workflow-demo
 
   container:

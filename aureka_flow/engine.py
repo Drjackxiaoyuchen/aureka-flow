@@ -856,6 +856,19 @@ class AnalysisEngine:
             })
         return rows
 
+    def plot_record(self, records, spec):
+        """A calculation-time snapshot for figure provenance, without FCS events/XML bytes."""
+        return {"schema": "aureka-flow-plot-analysis/v1", "gate_revision": self.revision,
+                "analysis": spec.model_dump(),
+                "sources": [{"source": rec.info(),
+                             "effective_gates": [g.model_dump() for g in self.effective_gates(rec)],
+                             "gate_template_sources": self.population_template_sources(rec, spec.population)}
+                            for rec in records],
+                "workspace_sha256": self.workspace["source"]["sha256"] if self.workspace else None,
+                "event_identity": "zero_based_original_FCS_DATA_order",
+                "notes": "Figure record only. Keep the project, original FCS and any referenced XML for analytical replay. "
+                         "Source compensation history remains unverified; no additional compensation is applied for export."}
+
     def view(self, spec):
         rec = self.record(spec.sample_id)
         # Even at root, incompatible strategies are surfaced to the operator.
@@ -902,6 +915,7 @@ class AnalysisEngine:
                     "display_count": len(context_values), "nonfinite_count": int((context_mask & ~finite).sum()),
                     "histogram": {"counts": context_counts.tolist(), "percent": (context_counts*100/denominator).tolist()
                                   if denominator else [0.]*spec.histogram_bins}}
+            view["plot_record"] = self.plot_record([rec], spec)
             return view
         y = self.axis(rec, spec.y, spec.compensation)
         finite = np.isfinite(x) & np.isfinite(y)
@@ -924,6 +938,7 @@ class AnalysisEngine:
             view["context"] = {"population": spec.context_population, "population_count": int(context_mask.sum()),
                 "display_count": len(context_indices), "nonfinite_count": int((context_mask & ~finite).sum()),
                 "x": x[context_indices].tolist(), "y": y[context_indices].tolist(), "event_indices": context_indices.tolist()}
+        view["plot_record"] = self.plot_record([rec], spec)
         return view
 
     def compare(self, spec):
@@ -975,7 +990,8 @@ class AnalysisEngine:
                                   "counts": counts.tolist(), "finite_count": len(values),
                                   "percent": (counts * 100 / len(values)).tolist() if len(values) else [0.] * spec.histogram_bins,
                                   "modal": (counts * 100 / counts.max()).tolist() if counts.max() else [0.] * spec.histogram_bins})
-        return {"rows": rows, "histograms": histogram}
+        return {"rows": rows, "histograms": histogram,
+                "plot_record": self.plot_record([self.record(r["sample_id"]) for r in rows if not r.get("error")], spec)}
 
     def population_table(self, spec):
         """All samples × all populations, retaining paths, denominators and source provenance."""

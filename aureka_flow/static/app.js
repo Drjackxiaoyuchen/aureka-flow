@@ -33,7 +33,7 @@ async function run(action, label='Calculating across all events…') {
   document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = true);
   try {await action();} catch (error) {notice(error.message || String(error), true);}
   finally {
-    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
+    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();updatePlotExportControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
   }
 }
 async function download(url, data, filename) {
@@ -687,7 +687,7 @@ async function updateComparison() {
   const coordinates=rangeCoordinates();axisRanges.apply(layout,coordinates.keys);
   $('histogram').removeAllListeners?.('plotly_relayout');
   await Plotly.react('histogram',traces,layout,{responsive:true,displaylogo:false,scrollZoom:true});
-  bindAxisRanges($('histogram'),coordinates);
+  bindAxisRanges($('histogram'),coordinates);state.comparison=data;
 }
 async function switchTab(tab) {
   state.tab=tab;
@@ -758,6 +758,64 @@ async function saveGate() {
   state.dirty=true;state.population=result.name;$('gate-name').value='';$('quick-gate-name').value='';await refresh();
   notice(`“${result.name}” saved and selected · ${fmt(result.count)} events. Download this population's analysis, draw a child gate, or select All events to begin another gate.`);
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
+}
+function plotExportFieldIds(){return ['plot-export-format','plot-export-width','plot-export-height','plot-export-scale','plot-export-font','plot-export-heading','plot-export-note'];}
+function plotExportSettings(){return AurekaPlotExport.settings({schema_version:1,format:$('plot-export-format').value,
+  width:Number($('plot-export-width').value),height:Number($('plot-export-height').value),scale:Number($('plot-export-scale').value),
+  font_size:Number($('plot-export-font').value),title:$('plot-export-heading').value,note:$('plot-export-note').value});}
+function fillPlotExportSettings(s){
+  for(const [id,key] of [['format','format'],['width','width'],['height','height'],['scale','scale'],['font','font_size'],['heading','title'],['note','note']])$('plot-export-'+id).value=s[key];
+}
+function updatePlotExportControls(){
+  if(!$('plot-export-dialog').open)return;
+  for(const id of plotExportFieldIds())$(id).disabled=!!state.busy;
+  try{const s=plotExportSettings();$('plot-export-scale').disabled=!!state.busy||s.format==='svg';
+    $('plot-export-summary').textContent=s.format==='svg'?`${s.width} × ${s.height} SVG · displayed points exported as vector marks`:
+      `${s.width*s.scale} × ${s.height*s.scale} PNG pixels · ${s.scale}× scale`;
+    $('download-plot-package').disabled=!!state.busy;
+  }catch(error){$('plot-export-error').textContent=error.message;$('download-plot-package').disabled=true;}
+}
+function openPlotExport(mode){
+  if(state.busy)return;
+  try{
+    const graph=$(mode==='overlay'?'histogram':'scatter'),view=state.view,comparison=state.comparison;
+    const record=mode==='overlay'?comparison?.plot_record:view?.plot_record;
+    if(!graph.data?.length||!record)throw Error('Load compatible data and draw a plot before exporting.');
+    const population=record.analysis.population==='root'?'All events':record.analysis.population;
+    const normalization=$('overlay-normalization').value;
+    const synthetic=record.sources.every(r=>r.source.origin?.startsWith('Synthetic demo'));
+    const sample=mode==='overlay'?`${record.sources.length} sources`:record.sources[0].source.filename;
+    const caption={title:`Aureka Flow · ${mode==='overlay'?population:sample}`,
+      subtitle:`${mode==='overlay'?sample:population} · ${compensationLabel(record.analysis.compensation)}`,
+      footer:mode==='overlay'?`${record.analysis.histogram_bins} common bins · ${normalization==='modal'?'peak = 100%':normalization==='counts'?'event counts':'area = 100% per finite sample'}${synthetic?' · synthetic signals':''}`:
+        `${fmt(view.display_count)} ${record.analysis.plot_type==='histogram'?'finite':'displayed'} / ${fmt(view.population_count)} population events · SHA-256 ${record.sources[0].source.sha256.slice(0,16)}…${synthetic?' · synthetic signals':''}`};
+    state.plotExport=AurekaPlotExport.copy({graph:{data:graph.data,layout:graph.layout},caption,record:{
+      schema:'aureka-flow-figure/v1',created_at:new Date().toISOString(),software:{aureka_flow:'0.5.0',plotly:Plotly.version},mode,
+      calculation:record,statistics:mode==='overlay'?comparison.rows:view.populations,
+      display:mode==='overlay'?{normalization,histograms:comparison.histograms}:{population_count:view.population_count,
+        display_count:view.display_count,context:view.context?{population:view.context.population,population_count:view.context.population_count,display_count:view.context.display_count}:null,
+        histogram:view.histogram||null,plot_style:$('plot-type').value}}});
+    $('plot-export-source').textContent=`${sample} · ${population}. Export uses this rendered snapshot.`;
+    fillPlotExportSettings(state.plotExportSettings||AurekaPlotExport.defaults);$('plot-export-error').textContent='';$('plot-export-dialog').showModal();updatePlotExportControls();
+  }catch(error){notice(error.message,true);}
+}
+function saveLocalFile(bytes,name,type){
+  const href=URL.createObjectURL(new Blob([bytes],{type})),link=document.createElement('a');link.href=href;link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(href),10000);
+}
+async function exportPlotPackage(){
+  try{
+    const context=state.plotExport,s=plotExportSettings();if(!context)throw Error('Open the plot export dialog again.');
+    updatePlotExportControls();const figure=AurekaPlotExport.figure(context.graph,s,context.caption);
+    const record={...context.record,export_settings:s,figure};
+    const url=await Plotly.toImage(figure,{format:s.format,width:s.width,height:s.height,scale:s.format==='png'?s.scale:1});
+    let image=AurekaPlotExport.imageBytes(url,s.format);
+    if(s.format==='svg')image=new TextEncoder().encode(AurekaPlotExport.svgRecord(new TextDecoder().decode(image),record));
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',image)),b=>b.toString(16).padStart(2,'0')).join('');
+    const bytes=AurekaPlotExport.archive([{name:'plot.'+s.format,bytes:image},{name:'plot-record.json',bytes:new TextEncoder().encode(JSON.stringify({...record,image_sha256:digest},null,2))}]);
+    saveLocalFile(bytes,'aureka-figure-'+s.format+'.zip','application/zip');state.plotExportSettings=s;
+    $('plot-export-dialog').close();notice('Figure ZIP downloaded with image, source hashes and plot settings. Analytical gates and counts are unchanged.');
+  }catch(error){$('plot-export-error').textContent=error.message;throw error;}
 }
 function bind() {
   $('open-gate-template').onclick=openGateTemplate;
@@ -887,24 +945,22 @@ function bind() {
     const all=!!state.capabilities?.population_table&&$('table-scope').value==='all';
     return download(all?'/api/export/population-table':'/api/export/stats',comparisonSpec(),all?'aureka-all-populations.csv':'aureka-population-statistics.csv');
   });
-  $('export-overlay').onclick=()=>run(async()=>{
-    const graph=$('histogram');if(!graph.data?.length)throw new Error('Choose compatible samples to export an overlay.');
-    const spec=comparisonSpec(),normalization=$('overlay-normalization').value;
-    const synthetic=state.samples.filter(s=>spec.sample_ids.includes(s.id)).every(s=>s.origin?.startsWith('Synthetic demo'));
-    const figure={data:graph.data,layout:{...graph.layout,margin:{...graph.layout.margin,t:150,b:130},legend:{...graph.layout.legend,y:1.08},
-      title:{text:`Aureka Flow · ${esc(spec.population==='root'?'All events':spec.population)}<br><sup>${spec.histogram_bins||100} common bins · ${normalization==='modal'?'peak = 100%':normalization==='counts'?'event counts':'area = 100% per sample'} · ${compensationLabel(spec.compensation)}${synthetic?' · synthetic signals':''}</sup>`,x:.06,y:.97,xanchor:'left',font:{size:17,color:'#33266c'}},
-      annotations:[{xref:'paper',yref:'paper',x:0,y:-.12,xanchor:'left',text:synthetic?'Synthetic demo · simulated signals, not experimental data':'Full-event distributions · sources and gate settings available in the analysis ZIP',showarrow:false,font:{size:10,color:'#77718b'}}]}};
-    await Plotly.downloadImage(figure,{format:'png',filename:'aureka-overlay',width:1500,height:1000,scale:1.5});
-  });
-  $('export-image').onclick=()=>run(async()=>{
-    if(!state.view)throw new Error('There is no plot to export.');
-    const graph=$('scatter'),sample=current(),view=state.view;
-    const figure={data:graph.data,layout:{...graph.layout,
-      title:{text:`Aureka Flow · ${esc(sample.filename)}<br><sup>Population: ${esc(state.population==='root'?'All events':state.population)} · ${compensationLabel($('compensation').value)} · ${esc(sample.origin)}</sup>`,font:{size:17,color:'#33266c'},x:.06,xanchor:'left'},
-      margin:{...graph.layout.margin,t:100,b:110},
-      annotations:[...(graph.layout.annotations||[]),{xref:'paper',yref:'paper',x:0,y:-.18,xanchor:'left',text:`${fmt(view.display_count)} ${isHistogram()?'finite':'displayed'} / ${fmt(view.population_count)} population events · SHA-256 ${sample.sha256.slice(0,16)}… · ${isHistogram()?'full-event histogram':'sampled visualization'}`,showarrow:false,font:{size:10,color:'#77718b'}}]}};
-    await Plotly.downloadImage(figure,{format:'png',filename:'aureka-flow-'+state.population.replace(/[^\w-]+/g,'_'),width:1400,height:1000,scale:1.5});
-  });
+  $('export-overlay').onclick=()=>openPlotExport('overlay');
+  $('export-image').onclick=()=>openPlotExport('explore');
+  $('cancel-plot-export').onclick=()=>$('plot-export-dialog').close();
+  $('download-plot-package').onclick=()=>run(exportPlotPackage,'Rendering the figure and its source record…');
+  $('save-plot-preset').onclick=()=>{try{
+    const preset=plotExportSettings();state.plotExportSettings=preset;
+    saveLocalFile(new TextEncoder().encode(JSON.stringify(preset,null,2)),'aureka-plot-export-preset.json','application/json');
+  }catch(error){$('plot-export-error').textContent=error.message;}};
+  $('load-plot-preset').onclick=()=>$('plot-preset-file').click();
+  $('plot-preset-file').onchange=async event=>{
+    const file=event.target.files[0];event.target.value='';if(!file)return;
+    try{if(file.size>8192)throw Error('Export presets must be smaller than 8 KiB.');
+      const preset=AurekaPlotExport.settings(JSON.parse(await file.text()));fillPlotExportSettings(preset);updatePlotExportControls();
+    }catch(error){$('plot-export-error').textContent=error.message;}
+  };
+  for(const id of plotExportFieldIds())$(id).oninput=()=>{$('plot-export-error').textContent='';updatePlotExportControls();};
   window.addEventListener('beforeunload',event=>{if(state.dirty){event.preventDefault();event.returnValue='';}});
 }
 async function openPractice() {
