@@ -40,15 +40,19 @@
     };
     const title=wrap(s.title||caption.title,s.font_size+5),subtitle=wrap(caption.subtitle,s.font_size),
       footer=wrap(caption.footer,10),note=wrap(s.note,s.font_size);
-    layout.margin={...layout.margin,t:Math.max(120,35+title.lines*(s.font_size+8)+subtitle.lines*(s.font_size+3)),
-      b:80+footer.lines*14+note.lines*(s.font_size+4)};
+    const lineHeight=size=>Math.ceil(size*1.3),footerHeight=footer.lines*lineHeight(10),
+      noteHeight=note.lines*lineHeight(s.font_size);
+    layout.margin={...layout.margin,t:Math.max(120,35+title.lines*lineHeight(s.font_size+5)+subtitle.lines*lineHeight(s.font_size)),
+      b:88+footerHeight+noteHeight};
     if(s.height-layout.margin.t-layout.margin.b<240)throw Error('Text leaves too little plot space. Increase height or reduce font/text.');
+    const plotHeight=s.height-layout.margin.t-layout.margin.b;
     layout.title={text:`${title.html}<br><sup>${subtitle.html}</sup>`,
       x:.06,xanchor:'left',font:{size:s.font_size+5,color:'#33266c'}};
     layout.legend={...layout.legend,y:1.08,font:{...layout.legend?.font,size:s.font_size}};
-    layout.annotations=[...(layout.annotations||[]),{xref:'paper',yref:'paper',x:0,y:-.16,xanchor:'left',
+    // Place captions in reserved pixel space below the axes, independently of plot height.
+    layout.annotations=[...(layout.annotations||[]),{xref:'paper',yref:'paper',x:0,y:-64/plotHeight,xanchor:'left',yanchor:'top',
       text:footer.html,align:'left',showarrow:false,font:{size:10,color:'#77718b'}},
-      ...(s.note?[{xref:'paper',yref:'paper',x:0,y:-(.16+(footer.lines*14+15)/(s.height-layout.margin.t-layout.margin.b)),xanchor:'left',yanchor:'top',align:'left',text:note.html,showarrow:false,font:{size:s.font_size,color:'#33266c'}}]:[])];
+      ...(s.note?[{xref:'paper',yref:'paper',x:0,y:-(64+footerHeight+10)/plotHeight,xanchor:'left',yanchor:'top',align:'left',text:note.html,showarrow:false,font:{size:s.font_size,color:'#33266c'}}]:[])];
     return {data,layout};
   }
   function svgRecord(svg,record){

@@ -13,7 +13,7 @@ The interactive scatter still uses WebGL for responsiveness. SVG export converts
 
 Single-sample histograms and comparison overlays use full finite population values and existing bins. Area normalization divides each source’s bin counts by its finite population count; modal normalization divides by that source’s largest bin count. A display window clips the picture, not the analytical counts or histogram construction. Current manual/zoomed axis ranges are retained in the figure record; the preset intentionally does not transfer them onto unrelated coordinates.
 
-Width is 800–2400, height 700–1800 and font size 10–24. PNG output is capped at 16 million pixels; the local ZIP is capped at 32 MB. Long titles/notes wrap; combinations leaving insufficient plot space are rejected. Pixel dimensions are explicit, without a promise of physical DPI metadata. Fonts remain text and depend on the receiving system; fonts are not embedded. Large point clouds can produce large SVGs, so PNG may be easier to use for dense plots.
+Width is 800–2400, height 700–1800 and font size 10–24. PNG output is capped at 16 million pixels; the local ZIP is capped at 32 MB. Long titles/notes wrap within reserved space; captions stay below the axes and inside the image when dimensions change. Combinations leaving insufficient plot space are rejected. Pixel dimensions are explicit, without a promise of physical DPI metadata. Fonts remain text and depend on the receiving system; fonts are not embedded. Large point clouds can produce large SVGs, so PNG may be easier to use for dense plots.
 
 ## The figure record
 
@@ -23,4 +23,4 @@ This record describes the rendered snapshot; it is not a project or a full membe
 
 ## Validation and remaining work
 
-The [6 December ledger](research/runs/2026-12-06-plot-export.md) records actual browser downloads, standard ZIP/XML/PNG verification, vector-point counts, hashes and automated checks. These are synthetic validation results. Multi-panel report layouts, freely positioned annotations, PDF/TIFF export and exact FlowJo/BD compatibility remain separate work.
+The [6 December ledger](research/runs/2026-12-06-plot-export.md) and [7 December independent review](research/runs/2026-12-07-plot-export-review.md) record actual browser downloads, standard ZIP/XML/PNG verification, vector-coordinate checks, caption bounds and hashes. Run `PYTHONPATH=. python examples/verify_plot_records.py` for a 90,000-event reference separating display sampling from complete-event statistics, histograms and source/gate records. These are synthetic validation results. Multi-panel report layouts, freely positioned annotations, PDF/TIFF export and exact FlowJo/BD compatibility remain separate work.

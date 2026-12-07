@@ -22,6 +22,22 @@ assert(fig.layout.annotations.at(-1).text.includes('&lt;script&gt;'));
 assert.throws(()=>P.figure(graph,{width:800,height:700,font_size:24,title:'长'.repeat(120),note:'长'.repeat(240)},caption));
 const wrapped=P.figure(graph,{width:800,height:1400,font_size:24,title:'长'.repeat(120),note:'长'.repeat(240)},caption);
 assert(wrapped.layout.title.text.includes('<br>'));assert(wrapped.layout.annotations.at(-1).text.includes('<br>'));
+// Paper y=0 is the plot bottom, not the image bottom. Captions must fit the image
+// even when changing output height/font or wrapping long bilingual text.
+for(const preset of [{width:1100,height:900,font_size:14,note:'合成验证 · 非实验结果'},
+  {width:2400,height:1800,font_size:24,note:'Long note '.repeat(20)},
+  {width:800,height:1400,font_size:24,title:'长'.repeat(120),note:'长'.repeat(240)}]){
+  const f=P.figure(graph,preset,caption),h=f.layout.height-f.layout.margin.t-f.layout.margin.b;
+  let previousBottom=f.layout.margin.t+h+50;
+  for(const a of f.layout.annotations.slice(-2)){
+    assert.equal(a.yref,'paper');assert.equal(a.yanchor,'top');
+    const top=f.layout.margin.t+(1-a.y)*h;
+    const bottom=top+a.text.split('<br>').length*Math.ceil(a.font.size*1.3);
+    assert(top>=previousBottom,'Caption overlaps the axes or preceding caption');
+    assert(bottom<=f.layout.height-8,'Caption is clipped below the image');
+    previousBottom=bottom;
+  }
+}
 assert.equal(JSON.stringify(graph),before); // source graph, sampling and event identities unchanged
 assert.equal(P.figure(graph,{format:'png'},caption).data[0].type,'scattergl');
 assert.deepEqual(plain(P.copy({x:new Float32Array([1,2])})),{x:[1,2]});
