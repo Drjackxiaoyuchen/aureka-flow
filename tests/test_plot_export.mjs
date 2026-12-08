@@ -6,7 +6,7 @@ const context={window:{},TextEncoder,TextDecoder,ArrayBuffer,Uint8Array,DataView
 vm.runInNewContext(fs.readFileSync('aureka_flow/static/plot-export.js','utf8'),context);
 const P=context.window.AurekaPlotExport,plain=x=>JSON.parse(JSON.stringify(x));
 assert.deepEqual(plain(P.settings({})),plain(P.defaults));
-for(const bad of [{schema_version:2},{width:NaN},{height:600},{font_size:25},{format:'pdf'},
+for(const bad of [{schema_version:3},{width:NaN},{height:600},{font_size:25},{format:'pdf'},
   {format:'png',width:2400,height:1800,scale:3},{title:'x'.repeat(121)},{note:'bad\nline'},
   {events:[0,1]},JSON.parse('{"__proto__":{}}'),{constructor:'x'}])assert.throws(()=>P.settings(bad));
 const graph={data:[{type:'scattergl',x:[0,1,2],y:[4,5,6],customdata:[2,8,11],marker:{color:[1,2,3]}},
@@ -41,6 +41,33 @@ for(const preset of [{width:1100,height:900,font_size:14,note:'合成验证 · �
 assert.equal(JSON.stringify(graph),before); // source graph, sampling and event identities unchanged
 assert.equal(P.figure(graph,{format:'png'},caption).data[0].type,'scattergl');
 assert.deepEqual(plain(P.copy({x:new Float32Array([1,2])})),{x:[1,2]});
+
+// Version-1 formatting presets upgrade without inventing a visible callout.
+assert.equal(P.settings({schema_version:1,title:'Legacy'}).schema_version,2);
+assert.equal(P.settings({schema_version:1}).annotation_enabled,false);
+for(const bad of [{annotation_x:NaN},{annotation_x:-.1},{annotation_y:1.1},{annotation_y:'0.5'},
+  {annotation_enabled:'yes'},{annotation_enabled:true},{annotation_text:'x'.repeat(161)},
+  {schema_version:1,annotation_x:.5}])assert.throws(()=>P.settings(bad));
+const annotated=P.figure(graph,{annotation_enabled:true,annotation_text:'Population <A> & control',annotation_x:.8,annotation_y:.7},caption);
+const callout=annotated.layout.annotations.at(-1);
+assert.equal(callout.name,'aureka-user-callout');assert.equal(callout.xref,'paper');assert.equal(callout.yref,'paper');
+assert.equal(callout.x,.8);assert.equal(callout.y,.7);assert.equal(callout.xanchor,'right');assert.equal(callout.yanchor,'top');
+assert(callout.text.includes('&lt;A&gt;'));assert.deepEqual(plain(annotated.data[0].customdata),[2,8,11]);
+assert.deepEqual(plain(annotated.layout.shapes),graph.layout.shapes);assert.equal(JSON.stringify(graph),before);
+// A 12-line, 24px callout cannot fit below the middle of a 700px image's plot.
+// The same text fits at an inward-facing edge or in a taller image.
+const longCallout={width:800,height:700,font_size:24,annotation_enabled:true,
+  annotation_text:'长'.repeat(160),annotation_x:.5,annotation_y:.5};
+assert.throws(()=>P.figure(graph,longCallout,caption),/Annotation is too tall/);
+for(const change of [{annotation_y:1},{annotation_y:0},{height:1100}]){
+  const f=P.figure(graph,{...longCallout,...change},caption),a=f.layout.annotations.at(-1);
+  const h=f.layout.height-f.layout.margin.t-f.layout.margin.b;
+  const anchorY=(1-a.y)*h,box=a.text.split('<br>').length*Math.ceil(a.font.size*1.3)+12;
+  const top=a.yanchor==='top'?anchorY:anchorY-box;
+  assert(top>=0&&top+box<=h,'Complete annotation box must remain inside the plot');
+  assert.deepEqual(plain(f.data[0].customdata),[2,8,11]);
+}
+assert.equal(JSON.stringify(graph),before);
 const record={source_sha256:'a'.repeat(64),note:'</metadata><script>bad</script>',indices:[2,8,11]};
 const svg=P.svgRecord('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1"/></svg>',record);
 assert(svg.includes('&lt;/metadata&gt;'));assert.equal((svg.match(/<metadata /g)||[]).length,1);

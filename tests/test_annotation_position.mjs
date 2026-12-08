@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const ctx={window:{}};vm.runInNewContext(fs.readFileSync('aureka_flow/static/annotation-position.js','utf8'),ctx);
+const P=ctx.window.AurekaAnnotationPosition,plain=x=>JSON.parse(JSON.stringify(x));
+// A 100px right / 50px down drag over a 400×200 plot changes paper X/Y by +.25/-.25.
+const start={x:.2,y:.8};assert.deepEqual(plain(P.move(start,100,50,{width:400,height:200})),{x:.45,y:.55});
+assert.deepEqual(start,{x:.2,y:.8});assert.deepEqual(plain(P.move(start,-1000,1000,{width:400,height:200})),{x:0,y:0});
+assert.throws(()=>P.move(start,1,1,{width:0,height:200}));
+assert.deepEqual(plain(P.anchors(.9,.1)),{xanchor:'right',yanchor:'bottom'});
+let focused=false;
+const events={},label={style:{},addEventListener:(name,fn)=>events[name]=fn,setPointerCapture(){},focus(){focused=true;}};
+let state={enabled:true,text:'Literal <text>',x:.2,y:.8},enabled=true;
+const controller=P.create({label,geometry:()=>({left:60,top:45,width:400,height:200}),
+  read:()=>state,onChange:p=>Object.assign(state,p),canMove:()=>enabled});
+const event=(data={})=>({button:0,pointerId:1,clientX:100,clientY:100,preventDefault(){},...data});
+controller.update();assert.equal(label.textContent,'Literal <text>');assert.equal(label.style.left,'140px');
+events.pointerdown(event());events.pointermove(event({clientX:200,clientY:150}));
+assert.equal(focused,true);
+assert.equal(state.x,.45);assert.equal(state.y,.55);
+events.pointercancel();assert.equal(state.x,.2);assert.equal(state.y,.8);
+events.pointerdown(event());events.pointermove(event({pointerId:2,clientX:500}));assert.equal(state.x,.2);
+events.pointermove(event({clientX:200,clientY:150}));events.pointerup(event());
+events.pointermove(event({clientX:500}));assert.equal(state.x,.45);
+events.keydown(event({key:'ArrowUp'}));assert.equal(state.y,.56);
+events.keydown(event({key:'ArrowRight',shiftKey:true}));assert.equal(state.x,.55);
+events.pointerdown(event());events.pointermove(event({clientX:300}));
+events.keydown(event({key:'Escape'}));assert.equal(state.x,.55);assert.equal(state.y,.56);
+enabled=false;controller.update();assert.equal(label.disabled,true);
+events.keydown(event({key:'ArrowLeft'}));assert.equal(state.x,.55);
+enabled=true;state.enabled=false;controller.update();assert.equal(label.hidden,true);
+state.enabled=true;state.x=NaN;controller.update();assert.equal(label.disabled,true);assert.equal(label.hidden,true);
+events.keydown(event({key:'ArrowRight'}));assert(Number.isNaN(state.x));
+console.log('Annotation placement checks passed: normalized geometry, anchors, grab offset, clamping, cancellation, keyboard and busy guard.');
