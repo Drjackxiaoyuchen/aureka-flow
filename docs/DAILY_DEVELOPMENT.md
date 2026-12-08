@@ -4,6 +4,10 @@ Continue from the latest [run ledger](research/runs/), current source, recent co
 
 The dedicated local checkout was recovered from the verified GitHub main commit on 21 November 2026. The original cloud-backed checkout was not modified. Keep experimental FCS files, workspaces, generated outputs and credentials out of commits.
 
+## In draft review
+
+- Multi-panel figure snapshots: up to four plots, one/two columns, reorder/remove, proportional cell fitting, formatting presets and per-panel provenance. Pure composition, analytical regression and offline retained-export checks pass. Actual browser acceptance is blocked by computer-use connection timeouts; keep the PR draft and finish those checks before adding more layout features. [Guide](FIGURE_LAYOUTS.md), [8 December ledger](research/runs/2026-12-08-figure-layouts.md).
+
 ## Completed
 
 - Optional positioned figure text: pointer drag, numeric normalized X/Y, arrow/Shift+arrow controls, cancellation, version-2 presets with legacy version-1 reading, and SVG/PNG record retention. Full-event statistics and display identities stay unchanged. [Guide](PLOT_EXPORT.md), [7 December ledger](research/runs/2026-12-07-positioned-annotations.md).
@@ -55,7 +59,7 @@ The opt-in [public LSRII-reference check](PUBLIC_REFERENCE_VALIDATION.md) separa
 1. Obtain a small, permitted FACSMelody/FACSChorus fixture tied to a known export version and settings. Keep private files local; record hashes and provenance. For the now-available private Diva 8.0.1 example, obtain matching nonzero vendor population statistics and verify height/width identities before claiming count equivalence. Keep software families separate.
 2. Consider browser folder selection and incomplete-write handling only if useful. ZIP intake and explicit local directory analysis are implemented; watched folders and live instrument integration remain separate work.
 3. One-time group application and its keep/replace policy were accepted through PR #22. Group-owned synchronization and a reusable template library remain separate extensions. Named sample selections, source-specific geometry, Boolean populations and numeric/graphical gate editing with undo are implemented. Vertex insertion/deletion, ellipse rotation, cross-parent Boolean combinations and explicit reparenting remain future extensions. Keep analytical settings and export semantics explicit.
-4. Review SVG/PNG figure packages and the positioned-callout extension; next add explicit multi-panel plot layouts, then additional text/arrow objects. Preserve purple/mint styling and keep full-event statistics independent from display sampling. Export presets cover formatting and a callout, not analytical settings or workspace state. Require independently checked event memberships before any FlowJo equivalence claim.
+4. Review the positioned-callout dependency and finish actual browser capture/reorder/preset/SVG/PNG checks for the draft multi-panel implementation above. Retain exact published-head CI and preserve independent acceptance changes. Then consider additional text/arrow objects and reviewed analytical layout templates. Preserve purple/mint styling, explicit per-panel axes and full-event statistics independently of sampling. Require independently checked event memberships before any FlowJo equivalence claim.
 
 Research GitHub, Hugging Face and other relevant primary public sources for the next chosen priority. Check licenses, versions, methods and evaluation evidence. Introduce models only when a defensible benchmark supports a useful benefit. Separate reported findings, synthetic checks and reproduced public-data results.
 

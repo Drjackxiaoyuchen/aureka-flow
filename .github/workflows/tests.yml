@@ -40,6 +40,9 @@ jobs:
       - run: node tests/test_gate_editing.mjs
       - run: node tests/test_plot_export.mjs
       - run: node tests/test_annotation_position.mjs
+      - run: node tests/test_figure_layout.mjs
+      - run: node --check aureka_flow/static/figure-layout.js
+      - run: node --check aureka_flow/static/figure-layout-ui.js
       - run: node --check aureka_flow/static/annotation-position.js
       - run: node --check aureka_flow/static/plot-export.js
       - run: node --check aureka_flow/static/gate-editing.js

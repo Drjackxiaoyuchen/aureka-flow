@@ -59,6 +59,8 @@ FlowKit **1.2.3** supplies the numerical gate engine. Aureka Flow provides the b
 
 The [FlowJo workflow review](docs/FLOWJO_FEATURE_REVIEW.md) explains the v0.4 additions, official references, calculation conventions and remaining candidates.
 
+**In draft review:** [multi-panel figure layouts](docs/FIGURE_LAYOUTS.md) capture up to four independent plots, reorder them and compose SVG/PNG with per-panel records. Automated/offline checks pass; actual browser acceptance remains pending. See the [8 December ledger](docs/research/runs/2026-12-08-figure-layouts.md) before treating this extension as validated.
+
 ## Quick start
 
 Requires **Python 3.11 or 3.12**. Works with a local browser on macOS, Linux or Windows.
