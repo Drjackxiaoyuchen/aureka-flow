@@ -54,6 +54,20 @@ assert.equal(callout.name,'aureka-user-callout');assert.equal(callout.xref,'pape
 assert.equal(callout.x,.8);assert.equal(callout.y,.7);assert.equal(callout.xanchor,'right');assert.equal(callout.yanchor,'top');
 assert(callout.text.includes('&lt;A&gt;'));assert.deepEqual(plain(annotated.data[0].customdata),[2,8,11]);
 assert.deepEqual(plain(annotated.layout.shapes),graph.layout.shapes);assert.equal(JSON.stringify(graph),before);
+// A 12-line, 24px callout cannot fit below the middle of a 700px image's plot.
+// The same text fits at an inward-facing edge or in a taller image.
+const longCallout={width:800,height:700,font_size:24,annotation_enabled:true,
+  annotation_text:'长'.repeat(160),annotation_x:.5,annotation_y:.5};
+assert.throws(()=>P.figure(graph,longCallout,caption),/Annotation is too tall/);
+for(const change of [{annotation_y:1},{annotation_y:0},{height:1100}]){
+  const f=P.figure(graph,{...longCallout,...change},caption),a=f.layout.annotations.at(-1);
+  const h=f.layout.height-f.layout.margin.t-f.layout.margin.b;
+  const anchorY=(1-a.y)*h,box=a.text.split('<br>').length*Math.ceil(a.font.size*1.3)+12;
+  const top=a.yanchor==='top'?anchorY:anchorY-box;
+  assert(top>=0&&top+box<=h,'Complete annotation box must remain inside the plot');
+  assert.deepEqual(plain(f.data[0].customdata),[2,8,11]);
+}
+assert.equal(JSON.stringify(graph),before);
 const record={source_sha256:'a'.repeat(64),note:'</metadata><script>bad</script>',indices:[2,8,11]};
 const svg=P.svgRecord('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1"/></svg>',record);
 assert(svg.includes('&lt;/metadata&gt;'));assert.equal((svg.match(/<metadata /g)||[]).length,1);
