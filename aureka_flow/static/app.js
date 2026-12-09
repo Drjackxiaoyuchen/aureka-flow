@@ -4,7 +4,7 @@ const colors = ['#4200ac', '#6fc0a9', '#9270cf', '#3d328f', '#a6d7c8', '#b49ae2'
 const startup = new URLSearchParams(window.location.search);
 const state = {samples: [], gates: [], selected: startup.get('sample'), population: 'root', tab: 'explore',
   selection: null, tool: 'select', view: null, revision: 0, compareIds: new Set(), busy: 0, dirty: false};
-let gateDrawing, gatePlotEditor, drawingInfo=null, annotationPosition;
+let gateDrawing, gatePlotEditor, drawingInfo=null, annotationPosition, figureLayoutUI;
 const axisRanges=AurekaAxisRanges.create(),rangeBindings=new WeakMap();
 const drawingTools=[['box-tool','select'],['ellipse-tool','ellipse'],['lasso-tool','lasso'],['freehand-tool','freehand'],['zoom-tool','zoom'],['pan-tool','pan']];
 const fmt = v => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: 3});
@@ -31,9 +31,10 @@ async function json(url, data, method) {return (await api(url, data, method)).js
 async function run(action, label='Calculating across all events…') {
   state.busy++; $('busy-label').textContent = label; $('busy').hidden = false;
   document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = true);
+  figureLayoutUI?.updateControls();
   try {await action();} catch (error) {notice(error.message || String(error), true);}
   finally {
-    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();updatePlotExportControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
+    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();updatePlotExportControls();figureLayoutUI?.updateControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
   }
 }
 async function download(url, data, filename) {
@@ -843,6 +844,8 @@ async function exportPlotPackage(){
   }catch(error){$('plot-export-error').textContent=error.message;throw error;}
 }
 function bind() {
+  figureLayoutUI=AurekaFigureLayoutUI.create({capture:()=>({context:state.plotExport,settings:plotExportSettings()}),
+    remember:s=>{state.plotExportSettings=s;},saveFile:saveLocalFile,run,notice,isBusy:()=>!!state.busy});
   annotationPosition=AurekaAnnotationPosition.create({label:$('annotation-preview-label'),
     geometry:()=>{const b=$('annotation-preview-chart')._fullLayout?._size;return b?{left:b.l,top:b.t,width:b.w,height:b.h}:{left:60,top:45,width:0,height:0};},
     read:()=>({enabled:$('plot-annotation-enabled').checked,text:$('plot-annotation-text').value,
@@ -946,7 +949,7 @@ function bind() {
   },'Preparing your analysis download…');
   $('clear-workspace').onclick=()=>run(async()=>{
     if(!confirm('Clear your loaded samples and gates? Download your analysis first if you need to keep it.'))return;
-    await json('/api/session',undefined,'DELETE');state.selected=null;state.population='root';state.dirty=false;resetSelection();await refresh();notice('Your workspace is empty. Other users are unaffected.');
+    await json('/api/session',undefined,'DELETE');state.selected=null;state.population='root';state.dirty=false;figureLayoutUI.clear();resetSelection();await refresh();notice('Your workspace is empty. Other users are unaffected.');
   });
   $('save-quadrants').onclick=()=>run(async()=>{
     if(!state.view)throw new Error('Load a compatible sample and plot first.');
@@ -994,7 +997,7 @@ function bind() {
     }catch(error){$('plot-export-error').textContent=error.message;}
   };
   for(const id of plotExportFieldIds())$(id).oninput=()=>{$('plot-export-error').textContent='';updatePlotExportControls();};
-  window.addEventListener('beforeunload',event=>{if(state.dirty){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(state.dirty||figureLayoutUI.count()){event.preventDefault();event.returnValue='';}});
 }
 async function openPractice() {
   if(!state.samples.length)await demo();
