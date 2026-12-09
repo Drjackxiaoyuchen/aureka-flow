@@ -1,6 +1,6 @@
 # Multi-panel figure layouts
 
-**Draft implementation:** automated and offline composition checks pass. Actual browser acceptance is pending because the computer-use connection timed out on 8 and 9 December 2026. In particular, the new browser PNG path, capture/reorder controls and formatting-file picker have not yet been exercised end to end. Keep the change in a draft PR until that validation is complete. The accepted annotation-height safeguard is now integrated: capturing a plot stops if its wrapped callout would be truncated, retaining the requested text/position rather than silently clipping it.
+Capture up to four independent plots and arrange them into a figure. [Independent browser acceptance on 9 December](research/runs/2026-12-09-layout-review.md) covers capture/reorder/remove, formatting-file round trips, fresh vector SVG and browser Canvas PNG downloads with synthetic data. Capturing stops if a wrapped callout would be truncated; shorten it, change its position or increase the original plot height.
 
 ## Assemble a figure
 
@@ -26,6 +26,6 @@ Each sidecar panel retains its capture identity, position/cell, original plotted
 
 The SVG embeds a **compact provenance manifest**, including per-panel calculation/statistics/settings and a pointer to the sidecar. Full plotted arrays remain in `plot-record.json`; keep the ZIP contents together. The sidecar includes the final image SHA-256. PNG provenance lives in its sidecar. These are rendered snapshots, not full memberships or complete analytical replay; retain the original FCS/project/XML.
 
-SVG composition keeps the already exported vector marks and namespaces panel IDs/references, including duplicate captures of a graph. It does not remap detectors, merge populations, relink axes or rerun compensation. A 24-MB in-tab snapshot limit and the existing 32-MB ZIP limit can reject dense combinations. Remove a panel or choose PNG if needed; nothing is silently downsampled to fit.
+SVG composition keeps the already exported vector marks and namespaces panel IDs/references, including duplicate captures of a graph. It does not remap detectors, merge populations, relink axes or rerun compensation. A 24-MB in-tab snapshot limit and the existing 32-MB ZIP limit can reject dense combinations. Remove a panel or capture a histogram to reduce snapshot size. PNG still retains all plotted arrays in its sidecar, so changing image format does not remove the record-size limit. Nothing is silently downsampled to fit.
 
 The [8 December ledger](research/runs/2026-12-08-figure-layouts.md) and [9 December integration](research/runs/2026-12-09-layout-annotation-integration.md) distinguish automated/offline evidence from the blocked browser checks. This focused grid does not add FlowJo workspace/layout round trips, dynamic batching, linked axes, PDF/TIFF, multiple editable layout objects or a reusable analytical template library.
