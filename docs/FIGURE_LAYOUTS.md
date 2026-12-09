@@ -1,6 +1,6 @@
 # Multi-panel figure layouts
 
-**Draft implementation:** automated and offline composition checks pass. Actual browser acceptance is pending because the computer-use connection timed out on 8 December 2026. In particular, the new browser PNG path, capture/reorder controls and formatting-file picker have not yet been exercised end to end. Keep the change in a draft PR until that validation is complete.
+**Draft implementation:** automated and offline composition checks pass. Actual browser acceptance is pending because the computer-use connection timed out on 8 and 9 December 2026. In particular, the new browser PNG path, capture/reorder controls and formatting-file picker have not yet been exercised end to end. Keep the change in a draft PR until that validation is complete. The accepted annotation-height safeguard is now integrated: capturing a plot stops if its wrapped callout would be truncated, retaining the requested text/position rather than silently clipping it.
 
 ## Assemble a figure
 
@@ -28,4 +28,4 @@ The SVG embeds a **compact provenance manifest**, including per-panel calculatio
 
 SVG composition keeps the already exported vector marks and namespaces panel IDs/references, including duplicate captures of a graph. It does not remap detectors, merge populations, relink axes or rerun compensation. A 24-MB in-tab snapshot limit and the existing 32-MB ZIP limit can reject dense combinations. Remove a panel or choose PNG if needed; nothing is silently downsampled to fit.
 
-The [8 December ledger](research/runs/2026-12-08-figure-layouts.md) distinguishes automated/offline evidence from the blocked browser checks. This focused grid does not add FlowJo workspace/layout round trips, dynamic batching, linked axes, PDF/TIFF, multiple editable layout objects or a reusable analytical template library.
+The [8 December ledger](research/runs/2026-12-08-figure-layouts.md) and [9 December integration](research/runs/2026-12-09-layout-annotation-integration.md) distinguish automated/offline evidence from the blocked browser checks. This focused grid does not add FlowJo workspace/layout round trips, dynamic batching, linked axes, PDF/TIFF, multiple editable layout objects or a reusable analytical template library.

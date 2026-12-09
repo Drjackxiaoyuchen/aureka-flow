@@ -61,6 +61,11 @@
     if(s.annotation_enabled){
       const limit=Math.max(10,Math.floor(280/(s.font_size*.8))),chars=Array.from(s.annotation_text),lines=[];
       for(let i=0;i<chars.length;i+=limit)lines.push(escape(chars.slice(i,i+limit).join('')));
+      // Top/bottom anchoring keeps the full box on one side of the requested Y.
+      // Include line height, border and padding before allowing a clipped export.
+      const boxHeight=lines.length*lineHeight(s.font_size)+12;
+      if(boxHeight>plotHeight*Math.max(s.annotation_y,1-s.annotation_y))
+        throw Error('Annotation is too tall at this position. Shorten the text, reduce the font size, move Y toward an edge, or increase image height.');
       layout.annotations.push({name:'aureka-user-callout',xref:'paper',yref:'paper',x:s.annotation_x,y:s.annotation_y,
         xanchor:s.annotation_x<.34?'left':s.annotation_x>.66?'right':'center',yanchor:s.annotation_y>=.5?'top':'bottom',
         text:lines.join('<br>'),showarrow:false,align:'left',font:{size:s.font_size,color:'#4200ac'},
