@@ -49,3 +49,8 @@ Record the cytometer model, software/export version and the matrix selected at e
 ### 9 December 2026 evidence refresh
 
 The [layout acceptance](research/runs/2026-12-09-layout-review.md) uses 90,000 deterministic synthetic events, preserving source hashes, original displayed indices, effective gates and full-event statistics in per-panel records. It does not validate FACSMelody/FACSChorus exports. A fresh run of the frozen public LSRII/FlowJo 10.6.2 reference still passes byte/order/gain-Time/matrix/native/hash checks but matches only **5/14** stored gate counts (maximum difference **690**); the nine rectangle arithmetic diagnostics have zero membership mismatches. Exact vendor count qualification remains false. A permitted authentic Melody/Chorus FCS, named software/export version, matrix/history settings and matched independent statistics or memberships are still required; the separate private Diva comparison remains open. No live instrument or private-file upload was introduced.
+
+
+### 10 December 2026 plotting scope
+
+[Optional callout arrows](research/runs/2026-12-10-callout-arrows.md) retain the source, effective gates, full-event statistics and original display identities; independent checks use only 90,000 seeded synthetic events. This formatting-only change adds no compensation or gate calculation and does not qualify BD exports. The 9 December frozen LSRII/FlowJo 10.6.2 result above remains the latest reproduced public count check (5/14 exact, maximum difference 690); it was not rerun or tuned for arrows. Authentic permitted FACSMelody/FACSChorus data tied to a named export/software version, compensation history and independent vendor statistics/memberships are still missing. Keep private Diva validation separate.
