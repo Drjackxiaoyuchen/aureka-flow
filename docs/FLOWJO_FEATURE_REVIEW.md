@@ -60,6 +60,10 @@ Capture up to four Explore/Compare plots, arrange one/two columns and retain ind
 
 [FlowJo Layout Grids](https://flowjo.com/docs/flowjo10/graphical-reports/graph-options-and-annotation/le-grid) and [Simple Batch](https://flowjo.com/docs/flowjo10/graphical-reports/le-iteration/le-simplebatch) were public functional references, rechecked 9 December 2026. Original Aureka code implements frozen independent snapshots. Live object links, linked axes, workspace/layout round trips, dynamic batching and analytical template libraries remain separate extensions. Synthetic figure checks do not establish vendor numerical equivalence.
 
+## Optional callout arrow, 10 December 2026
+
+The existing movable text can point to an independently set normalized picture position. Preview, formatting presets and single/layout SVG/PNG records retain both positions; moving the label leaves the target fixed. Version-1/2 presets do not gain an arrow on import. See the [export guide](PLOT_EXPORT.md) and [synthetic browser/geometry review](research/runs/2026-12-10-callout-arrows.md). [FlowJo's v10 Line/Arrow Tool](https://www.flowjo.com/docs/flowjo10/graphical-reports/graphic-and-drawing-tools/le-linetool), accessed 10 December 2026, informed the functional goal. Original Aureka code adds one callout-linked arrow per plot, not FlowJo's free drawing/rotation/style/duplicate object toolbox or data-bound annotations.
+
 ## Useful future additions
 
 Boolean AND/OR/NOT of saved sibling populations is now implemented with nested references, editable operands, dependency-aware rename/delete/undo and full-event project/GatingML replay. See the [Boolean guide](BOOLEAN_GATES.md) for parent/denominator rules and limitations. [FlowJo Boolean Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/ws-boolean/) was a functional reference, accessed 25 November 2026; this does not claim FlowJo event-level agreement.

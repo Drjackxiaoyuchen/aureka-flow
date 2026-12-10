@@ -6,7 +6,7 @@ const context={window:{},TextEncoder,TextDecoder,ArrayBuffer,Uint8Array,DataView
 vm.runInNewContext(fs.readFileSync('aureka_flow/static/plot-export.js','utf8'),context);
 const P=context.window.AurekaPlotExport,plain=x=>JSON.parse(JSON.stringify(x));
 assert.deepEqual(plain(P.settings({})),plain(P.defaults));
-for(const bad of [{schema_version:3},{width:NaN},{height:600},{font_size:25},{format:'pdf'},
+for(const bad of [{schema_version:4},{width:NaN},{height:600},{font_size:25},{format:'pdf'},
   {format:'png',width:2400,height:1800,scale:3},{title:'x'.repeat(121)},{note:'bad\nline'},
   {events:[0,1]},JSON.parse('{"__proto__":{}}'),{constructor:'x'}])assert.throws(()=>P.settings(bad));
 const graph={data:[{type:'scattergl',x:[0,1,2],y:[4,5,6],customdata:[2,8,11],marker:{color:[1,2,3]}},
@@ -43,7 +43,7 @@ assert.equal(P.figure(graph,{format:'png'},caption).data[0].type,'scattergl');
 assert.deepEqual(plain(P.copy({x:new Float32Array([1,2])})),{x:[1,2]});
 
 // Version-1 formatting presets upgrade without inventing a visible callout.
-assert.equal(P.settings({schema_version:1,title:'Legacy'}).schema_version,2);
+assert.equal(P.settings({schema_version:1,title:'Legacy'}).schema_version,3);
 assert.equal(P.settings({schema_version:1}).annotation_enabled,false);
 for(const bad of [{annotation_x:NaN},{annotation_x:-.1},{annotation_y:1.1},{annotation_y:'0.5'},
   {annotation_enabled:'yes'},{annotation_enabled:true},{annotation_text:'x'.repeat(161)},
@@ -93,3 +93,24 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
 assert.equal(py.status,0,py.stderr||py.error?.message);console.log(py.stdout.trim());
 assert.throws(()=>P.archive([{name:'../plot.svg',bytes:new Uint8Array()}, {name:'plot-record.json',bytes:new Uint8Array()}]));
 console.log('Plot export checks passed: preset bounds, vectors, sampling, axes, gates, escaping and ZIP interoperability.');
+
+// Arrow settings migrate old presets without inventing a new mark.
+assert.equal(P.settings({schema_version:2,annotation_enabled:true,annotation_text:'Old'}).annotation_arrow_enabled,false);
+for(const bad of [{schema_version:2,annotation_arrow_enabled:true},{annotation_arrow_enabled:1},
+  {annotation_target_x:NaN},{annotation_target_y:-1},{annotation_target_x:'0.5'},
+  {annotation_enabled:true,annotation_text:'A',annotation_arrow_enabled:true,annotation_x:.5,annotation_y:.5}])assert.throws(()=>P.settings(bad));
+const arrowInput={width:1000,height:800,annotation_enabled:true,annotation_text:'Arrow <A>',
+  annotation_x:.2,annotation_y:.8,annotation_arrow_enabled:true,annotation_target_x:.6,annotation_target_y:.4};
+const arrowGraph=P.copy(graph);arrowGraph.layout.margin={l:80,r:20};
+const arrowBefore=JSON.stringify(arrowGraph);
+for(const format of ['svg','png']){
+  const f=P.figure(arrowGraph,{...arrowInput,format},caption),a=f.layout.annotations.find(a=>a.name==='aureka-user-arrow');
+  // Independent 1000 - 80 - 20 = 900 wide, 800 - 120 - (88 + 13) = 579 high.
+  assert.equal(a.xref,'paper');assert.equal(a.yref,'paper');assert.equal(a.axref,'pixel');assert.equal(a.ayref,'pixel');
+  assert.equal(a.x,.6);assert.equal(a.y,.4);assert(Math.abs(a.ax+360)<1e-10);assert(Math.abs(a.ay+231.6)<1e-10);
+  const text=f.layout.annotations.at(-1);assert.equal(text.x,.2);assert.equal(text.y,.8);assert.equal(text.showarrow,false);
+  assert.deepEqual(plain(f.data[0].customdata),[2,8,11]);assert.deepEqual(plain(f.layout.shapes),plain(arrowGraph.layout.shapes));
+  assert(!P.figure(arrowGraph,{...arrowInput,annotation_arrow_enabled:false,format},caption).layout.annotations.some(a=>a.name==='aureka-user-arrow'));
+}
+assert.equal(JSON.stringify(arrowGraph),arrowBefore);
+console.log('Arrow checks passed: explicit paper targets, pixel vector geometry, legacy migration, validation and unchanged data/gates.');

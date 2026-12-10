@@ -760,13 +760,15 @@ async function saveGate() {
   notice(`“${result.name}” saved and selected · ${fmt(result.count)} events. Download this population's analysis, draw a child gate, or select All events to begin another gate.`);
   $('gate-save-status').hidden=false;$('gate-save-status').textContent=`✓ ${result.name} saved · ${fmt(result.count)} events`;
 }
-function plotExportFieldIds(){return ['plot-export-format','plot-export-width','plot-export-height','plot-export-scale','plot-export-font','plot-export-heading','plot-export-note','plot-annotation-enabled','plot-annotation-text','plot-annotation-x','plot-annotation-y'];}
-function plotExportSettings(){return AurekaPlotExport.settings({schema_version:2,format:$('plot-export-format').value,
+function plotExportFieldIds(){return ['plot-export-format','plot-export-width','plot-export-height','plot-export-scale','plot-export-font','plot-export-heading','plot-export-note','plot-annotation-enabled','plot-annotation-text','plot-annotation-x','plot-annotation-y','plot-arrow-enabled','plot-arrow-x','plot-arrow-y'];}
+function plotExportSettings(){return AurekaPlotExport.settings({schema_version:3,format:$('plot-export-format').value,
   width:Number($('plot-export-width').value),height:Number($('plot-export-height').value),scale:Number($('plot-export-scale').value),
   font_size:Number($('plot-export-font').value),title:$('plot-export-heading').value,note:$('plot-export-note').value,
   annotation_enabled:$('plot-annotation-enabled').checked,annotation_text:$('plot-annotation-text').value,
-  annotation_x:$('plot-annotation-x').valueAsNumber,annotation_y:$('plot-annotation-y').valueAsNumber});}
+  annotation_x:$('plot-annotation-x').valueAsNumber,annotation_y:$('plot-annotation-y').valueAsNumber,
+  annotation_arrow_enabled:$('plot-arrow-enabled').checked,annotation_target_x:$('plot-arrow-x').valueAsNumber,annotation_target_y:$('plot-arrow-y').valueAsNumber});}
 function fillPlotExportSettings(s){
+  $('plot-arrow-enabled').checked=s.annotation_arrow_enabled;$('plot-arrow-x').value=s.annotation_target_x;$('plot-arrow-y').value=s.annotation_target_y;
   $('plot-annotation-enabled').checked=s.annotation_enabled;$('plot-annotation-text').value=s.annotation_text;
   $('plot-annotation-x').value=s.annotation_x;$('plot-annotation-y').value=s.annotation_y;$('plot-annotation-details').open=s.annotation_enabled;
   for(const [id,key] of [['format','format'],['width','width'],['height','height'],['scale','scale'],['font','font_size'],['heading','title'],['note','note']])$('plot-export-'+id).value=s[key];
@@ -778,9 +780,20 @@ function updatePlotExportControls(){
     $('plot-export-summary').textContent=s.format==='svg'?`${s.width} × ${s.height} SVG · displayed points exported as vector marks`:
       `${s.width*s.scale} × ${s.height*s.scale} PNG pixels · ${s.scale}× scale`;
     $('download-plot-package').disabled=!!state.busy;updateAnnotationPreview(s);
-  }catch(error){$('plot-export-error').textContent=error.message;$('download-plot-package').disabled=true;annotationPosition?.update();}
+  }catch(error){$('plot-export-error').textContent=error.message;$('download-plot-package').disabled=true;annotationPosition?.update();$('annotation-preview-arrow').setAttribute('hidden','');}
+}
+function updateArrowPreview(){
+  const overlay=$('annotation-preview-arrow'),graph=$('annotation-preview-chart'),box=graph._fullLayout?._size;
+  overlay.setAttribute('hidden','');if(!box||!$('plot-export-dialog').open)return;
+  try{
+    const s=plotExportSettings(),a=AurekaPlotExport.arrow(s,box.w,box.h);if(!a)return;
+    const x=box.l+a.x*box.w,y=box.t+(1-a.y)*box.h,line=$('annotation-preview-arrow-line');
+    for(const [key,value] of Object.entries({x1:x+a.ax,y1:y+a.ay,x2:x,y2:y}))line.setAttribute(key,String(value));
+    overlay.setAttribute('viewBox',`0 0 ${graph.clientWidth} ${graph.clientHeight}`);overlay.removeAttribute('hidden');
+  }catch(_){/* Invalid draft fields are reported by the export controls. */}
 }
 function updateAnnotationPreview(s){
+  updateArrowPreview();
   $('annotation-preview-stage').hidden=!s.annotation_enabled;
   $('annotation-preview-label').style.fontSize=s.font_size+'px';
   if(!s.annotation_enabled||!$('plot-annotation-details').open)return;
@@ -795,10 +808,10 @@ async function renderAnnotationPreview(){
     delete layout.width;layout.height=360;layout.autosize=true;
     layout.margin={l:60,r:20,t:45,b:55};layout.title={text:'Annotation position preview',font:{size:12}};
     await Plotly.react(graph,AurekaPlotExport.copy(context.graph.data),layout,{staticPlot:true,displayModeBar:false,responsive:true});
-    if(!graph.dataset.annotationBound){graph.on('plotly_afterplot',()=>annotationPosition?.update());graph.dataset.annotationBound='true';}
+    if(!graph.dataset.annotationBound){graph.on('plotly_afterplot',()=>{annotationPosition?.update();updateArrowPreview();});graph.dataset.annotationBound='true';}
     if(context===state.plotExport)state.annotationPreviewContext=context;
   }catch(error){$('plot-export-error').textContent='Position preview unavailable. You can still enter X/Y coordinates.';}
-  finally{state.annotationPreviewBusy=false;annotationPosition?.update();
+  finally{state.annotationPreviewBusy=false;annotationPosition?.update();updateArrowPreview();
     if(context!==state.plotExport&&$('plot-export-dialog').open)renderAnnotationPreview();}
 }
 function openPlotExport(mode){
@@ -853,7 +866,7 @@ function bind() {
     canMove:()=>!state.busy&&!state.annotationPreviewBusy&&state.annotationPreviewContext===state.plotExport,
     onChange:p=>{$('plot-annotation-x').value=p.x;$('plot-annotation-y').value=p.y;updatePlotExportControls();}});
   $('plot-annotation-details').ontoggle=()=>{if($('plot-export-dialog').open)updatePlotExportControls();};
-  window.addEventListener('resize',()=>annotationPosition.update());
+  window.addEventListener('resize',()=>{annotationPosition.update();updateArrowPreview();});
   $('open-gate-template').onclick=openGateTemplate;
   $('review-gate-template').onclick=()=>run(reviewGateTemplate,'Reviewing group gate geometry…');
   $('apply-gate-template').onclick=()=>run(applyGateTemplate,'Applying reviewed gate geometry…');

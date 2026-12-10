@@ -1,18 +1,23 @@
 /* Local image/preset export. Analytical event selection is never changed here. */
 (function(root){
   'use strict';
-  const defaults={schema_version:2,format:'svg',width:1400,height:1000,scale:1.5,font_size:12,title:'',note:'',annotation_enabled:false,annotation_text:'',annotation_x:.05,annotation_y:.95};
+  const defaults={schema_version:3,format:'svg',width:1400,height:1000,scale:1.5,font_size:12,title:'',note:'',annotation_enabled:false,annotation_text:'',annotation_x:.05,annotation_y:.95,
+    annotation_arrow_enabled:false,annotation_target_x:.5,annotation_target_y:.5};
   const copy=value=>ArrayBuffer.isView(value)?Array.from(value):Array.isArray(value)?value.map(copy):
     value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,copy(v)])):value;
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
   function settings(input){
     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!Object.hasOwn(defaults,k)))throw Error('Choose an Aureka plot export preset.');
     const s={...defaults,...input};
-    if(![1,2].includes(s.schema_version)||!['png','svg'].includes(s.format))throw Error('Unsupported plot export preset version or format.');
+    if(![1,2,3].includes(s.schema_version)||!['png','svg'].includes(s.format))throw Error('Unsupported plot export preset version or format.');
     if(s.schema_version===1&&Object.keys(input).some(k=>k.startsWith('annotation_')))throw Error('Positioned annotations require preset version 2.');
-    s.schema_version=2;
+    if(s.schema_version<3&&Object.keys(input).some(k=>k.startsWith('annotation_arrow')||k.startsWith('annotation_target')))throw Error('Arrow annotations require preset version 3.');
+    s.schema_version=3;
     if(typeof s.annotation_enabled!=='boolean')throw Error('Annotation enabled must be true or false.');
     for(const key of ['annotation_x','annotation_y'])if(typeof s[key]!=='number'||!Number.isFinite(s[key])||s[key]<0||s[key]>1)throw Error('Annotation X/Y must be finite numbers from 0 to 1.');
+    if(typeof s.annotation_arrow_enabled!=='boolean')throw Error('Arrow enabled must be true or false.');
+    for(const key of ['annotation_target_x','annotation_target_y'])if(typeof s[key]!=='number'||!Number.isFinite(s[key])||s[key]<0||s[key]>1)throw Error('Arrow target X/Y must be finite numbers from 0 to 1.');
+    if(s.annotation_enabled&&s.annotation_arrow_enabled&&Math.hypot(s.annotation_x-s.annotation_target_x,s.annotation_y-s.annotation_target_y)<.02)throw Error('Move the arrow target farther from the label (at least 0.02 of the plot area).');
     if(s.annotation_enabled&&(typeof s.annotation_text!=='string'||!s.annotation_text.trim()))throw Error('Enter annotation text or turn the annotation off.');
     for(const [key,min,max] of [['width',800,2400],['height',700,1800],['font_size',10,24]])
       if(!Number.isInteger(s[key])||s[key]<min||s[key]>max)throw Error(`${key} must be an integer from ${min} to ${max}.`);
@@ -21,6 +26,16 @@
     for(const [key,max] of [['title',120],['note',240],['annotation_text',160]])
       if(typeof s[key]!=='string'||s[key].length>max||/[\x00-\x1f]/.test(s[key]))throw Error(`${key} must be one line, up to ${max} characters.`);
     return s;
+  }
+  // A separate arrow leaves the existing text anchor/height contract unchanged.
+  // Paper head coordinates plus pixel offsets are supported by Plotly 3.7.0;
+  // axref/ayref cannot be "paper". No detector coordinates are interpreted here.
+  function arrow(s,width,height){
+    if(!s.annotation_enabled||!s.annotation_arrow_enabled)return null;
+    return {name:'aureka-user-arrow',xref:'paper',yref:'paper',x:s.annotation_target_x,y:s.annotation_target_y,
+      axref:'pixel',ayref:'pixel',ax:(s.annotation_x-s.annotation_target_x)*width,
+      ay:(s.annotation_target_y-s.annotation_y)*height,text:'',showarrow:true,
+      arrowhead:3,arrowsize:1,arrowwidth:1.5,arrowcolor:'#4200ac',borderpad:0,borderwidth:0};
   }
   function figure(graph,input,caption){
     const s=settings(input),data=copy(graph.data),layout=copy(graph.layout);
@@ -66,6 +81,8 @@
       const boxHeight=lines.length*lineHeight(s.font_size)+12;
       if(boxHeight>plotHeight*Math.max(s.annotation_y,1-s.annotation_y))
         throw Error('Annotation is too tall at this position. Shorten the text, reduce the font size, move Y toward an edge, or increase image height.');
+      const pointer=arrow(s,s.width-(layout.margin.l??80)-(layout.margin.r??80),plotHeight);
+      if(pointer)layout.annotations.push(pointer);
       layout.annotations.push({name:'aureka-user-callout',xref:'paper',yref:'paper',x:s.annotation_x,y:s.annotation_y,
         xanchor:s.annotation_x<.34?'left':s.annotation_x>.66?'right':'center',yanchor:s.annotation_y>=.5?'top':'bottom',
         text:lines.join('<br>'),showarrow:false,align:'left',font:{size:s.font_size,color:'#4200ac'},
@@ -108,5 +125,5 @@
     const result=new Uint8Array(offset+size+end.length);let index=0;
     for(const part of [...parts,...central,end]){result.set(part,index);index+=part.length;}return result;
   }
-  root.AurekaPlotExport={defaults,settings,figure,svgRecord,imageBytes,archive,copy};
+  root.AurekaPlotExport={defaults,settings,figure,arrow,svgRecord,imageBytes,archive,copy};
 })(window);

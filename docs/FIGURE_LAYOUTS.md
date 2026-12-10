@@ -5,7 +5,7 @@ Capture up to four independent plots and arrange them into a figure. [Independen
 ## Assemble a figure
 
 1. Set the sample/population, plot type, channels, transforms, compensation and display window you want in a panel. Saved gates and full-event statistics use their existing analytical settings.
-2. Open **Export plot · SVG / PNG**, or the overlay export dialog in Compare samples. Set the panel's title/note, font and optional positioned callout. Choose **Add plot to layout** to capture that rendered snapshot.
+2. Open **Export plot · SVG / PNG**, or the overlay export dialog in Compare samples. Set the panel's title/note, font and optional positioned callout/arrow. Choose **Add plot to layout** to capture that rendered snapshot.
 3. Close **Figure layout** to prepare another plot, then add it in the same way. The top-bar **Figure layout · n/4** button reopens your captured panels.
 4. Use **Earlier**, **Later** and **Remove** to arrange up to four panels. Letters A–D follow the current order. Choose one/two columns and equal cell sizes; plots fit with their original aspect ratios preserved. Each plot keeps its own axes and labels. Cells do not imply shared axis limits or transform equivalence.
 5. Choose SVG/vector or PNG, then **Download layout · ZIP**. The ZIP uses `plot.svg`/`plot.png` and `plot-record.json`. PNG scale applies to the whole layout; the summary shows the full output dimensions. The 16-million-pixel limit includes padding and panel headings.
