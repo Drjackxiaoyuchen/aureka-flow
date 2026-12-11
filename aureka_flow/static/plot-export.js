@@ -1,29 +1,43 @@
 /* Local image/preset export. Analytical event selection is never changed here. */
 (function(root){
   'use strict';
-  const defaults={schema_version:3,format:'svg',width:1400,height:1000,scale:1.5,font_size:12,title:'',note:'',annotation_enabled:false,annotation_text:'',annotation_x:.05,annotation_y:.95,
-    annotation_arrow_enabled:false,annotation_target_x:.5,annotation_target_y:.5};
+  const defaults={schema_version:4,format:'svg',width:1400,height:1000,scale:1.5,font_size:12,title:'',note:'',annotation_enabled:false,annotation_text:'',annotation_x:.05,annotation_y:.95,
+    annotation_arrow_enabled:false,annotation_target_x:.5,annotation_target_y:.5,annotation_items:[]};
   const copy=value=>ArrayBuffer.isView(value)?Array.from(value):Array.isArray(value)?value.map(copy):
     value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([k,v])=>[k,copy(v)])):value;
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
-  function settings(input){
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!Object.hasOwn(defaults,k)))throw Error('Choose an Aureka plot export preset.');
-    const s={...defaults,...input};
-    if(![1,2,3].includes(s.schema_version)||!['png','svg'].includes(s.format))throw Error('Unsupported plot export preset version or format.');
-    if(s.schema_version===1&&Object.keys(input).some(k=>k.startsWith('annotation_')))throw Error('Positioned annotations require preset version 2.');
-    if(s.schema_version<3&&Object.keys(input).some(k=>k.startsWith('annotation_arrow')||k.startsWith('annotation_target')))throw Error('Arrow annotations require preset version 3.');
-    s.schema_version=3;
+  const noteKeys=Object.keys(defaults).filter(k=>k.startsWith('annotation_')&&k!=='annotation_items');
+  const noteDefaults=Object.fromEntries(noteKeys.map(k=>[k,defaults[k]]));
+  const pickNote=s=>Object.fromEntries(noteKeys.map(k=>[k,s[k]]));
+  function note(input){
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!Object.hasOwn(noteDefaults,k)))throw Error('Unsupported annotation fields.');
+    const s={...noteDefaults,...input};
     if(typeof s.annotation_enabled!=='boolean')throw Error('Annotation enabled must be true or false.');
     for(const key of ['annotation_x','annotation_y'])if(typeof s[key]!=='number'||!Number.isFinite(s[key])||s[key]<0||s[key]>1)throw Error('Annotation X/Y must be finite numbers from 0 to 1.');
     if(typeof s.annotation_arrow_enabled!=='boolean')throw Error('Arrow enabled must be true or false.');
     for(const key of ['annotation_target_x','annotation_target_y'])if(typeof s[key]!=='number'||!Number.isFinite(s[key])||s[key]<0||s[key]>1)throw Error('Arrow target X/Y must be finite numbers from 0 to 1.');
     if(s.annotation_enabled&&s.annotation_arrow_enabled&&Math.hypot(s.annotation_x-s.annotation_target_x,s.annotation_y-s.annotation_target_y)<.02)throw Error('Move the arrow target farther from the label (at least 0.02 of the plot area).');
     if(s.annotation_enabled&&(typeof s.annotation_text!=='string'||!s.annotation_text.trim()))throw Error('Enter annotation text or turn the annotation off.');
+    if(typeof s.annotation_text!=='string'||s.annotation_text.length>160||/[\x00-\x1f]/.test(s.annotation_text))throw Error('Annotation text must be one line, up to 160 characters.');
+    return s;
+  }
+  function annotations(s){return [pickNote(s),...s.annotation_items].map(copy);}
+  function settings(input){
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!Object.hasOwn(defaults,k)))throw Error('Choose an Aureka plot export preset.');
+    const s={...defaults,...input};
+    if(![1,2,3,4].includes(s.schema_version)||!['png','svg'].includes(s.format))throw Error('Unsupported plot export preset version or format.');
+    if(s.schema_version===1&&Object.keys(input).some(k=>k.startsWith('annotation_')))throw Error('Positioned annotations require preset version 2.');
+    if(s.schema_version<3&&Object.keys(input).some(k=>k.startsWith('annotation_arrow')||k.startsWith('annotation_target')))throw Error('Arrow annotations require preset version 3.');
+    if(s.schema_version<4&&Object.hasOwn(input,'annotation_items'))throw Error('Multiple annotations require preset version 4.');
+    s.schema_version=4;
+    Object.assign(s,note(pickNote(s)));
+    if(!Array.isArray(s.annotation_items)||s.annotation_items.length>3)throw Error('A plot holds at most four annotations.');
+    s.annotation_items=s.annotation_items.map((item,i)=>{try{return note(item);}catch(error){throw Error(`Annotation ${i+2}: ${error.message}`);}});
     for(const [key,min,max] of [['width',800,2400],['height',700,1800],['font_size',10,24]])
       if(!Number.isInteger(s[key])||s[key]<min||s[key]>max)throw Error(`${key} must be an integer from ${min} to ${max}.`);
     if(![1,1.5,2,3].includes(s.scale))throw Error('PNG scale must be 1, 1.5, 2 or 3.');
     if(s.format==='png'&&s.width*s.height*s.scale*s.scale>16000000)throw Error('PNG exceeds 16 million pixels. Reduce size or scale.');
-    for(const [key,max] of [['title',120],['note',240],['annotation_text',160]])
+    for(const [key,max] of [['title',120],['note',240]])
       if(typeof s[key]!=='string'||s[key].length>max||/[\x00-\x1f]/.test(s[key]))throw Error(`${key} must be one line, up to ${max} characters.`);
     return s;
   }
@@ -73,21 +87,23 @@
     layout.annotations=[...(layout.annotations||[]),{xref:'paper',yref:'paper',x:0,y:-64/plotHeight,xanchor:'left',yanchor:'top',
       text:footer.html,align:'left',showarrow:false,font:{size:10,color:'#77718b'}},
       ...(s.note?[{xref:'paper',yref:'paper',x:0,y:-(64+footerHeight+10)/plotHeight,xanchor:'left',yanchor:'top',align:'left',text:note.html,showarrow:false,font:{size:s.font_size,color:'#33266c'}}]:[])];
-    if(s.annotation_enabled){
-      const limit=Math.max(10,Math.floor(280/(s.font_size*.8))),chars=Array.from(s.annotation_text),lines=[];
+    const pointers=[],callouts=[];
+    for(const [index,n] of annotations(s).entries())if(n.annotation_enabled){
+      const limit=Math.max(10,Math.floor(280/(s.font_size*.8))),chars=Array.from(n.annotation_text),lines=[];
       for(let i=0;i<chars.length;i+=limit)lines.push(escape(chars.slice(i,i+limit).join('')));
       // Top/bottom anchoring keeps the full box on one side of the requested Y.
       // Include line height, border and padding before allowing a clipped export.
       const boxHeight=lines.length*lineHeight(s.font_size)+12;
-      if(boxHeight>plotHeight*Math.max(s.annotation_y,1-s.annotation_y))
+      if(boxHeight>plotHeight*Math.max(n.annotation_y,1-n.annotation_y))
         throw Error('Annotation is too tall at this position. Shorten the text, reduce the font size, move Y toward an edge, or increase image height.');
-      const pointer=arrow(s,s.width-(layout.margin.l??80)-(layout.margin.r??80),plotHeight);
-      if(pointer)layout.annotations.push(pointer);
-      layout.annotations.push({name:'aureka-user-callout',xref:'paper',yref:'paper',x:s.annotation_x,y:s.annotation_y,
-        xanchor:s.annotation_x<.34?'left':s.annotation_x>.66?'right':'center',yanchor:s.annotation_y>=.5?'top':'bottom',
+      const pointer=arrow(n,s.width-(layout.margin.l??80)-(layout.margin.r??80),plotHeight);
+      if(pointer)pointers.push({...pointer,name:pointer.name+(index?'-'+(index+1):'')});
+      callouts.push({name:'aureka-user-callout'+(index?'-'+(index+1):''),xref:'paper',yref:'paper',x:n.annotation_x,y:n.annotation_y,
+        xanchor:n.annotation_x<.34?'left':n.annotation_x>.66?'right':'center',yanchor:n.annotation_y>=.5?'top':'bottom',
         text:lines.join('<br>'),showarrow:false,align:'left',font:{size:s.font_size,color:'#4200ac'},
         bgcolor:'rgba(255,255,255,0.92)',bordercolor:'#6fc0a9',borderwidth:1,borderpad:5});
     }
+    layout.annotations.push(...pointers,...callouts);
     return {data,layout};
   }
   function svgRecord(svg,record){
@@ -125,5 +141,5 @@
     const result=new Uint8Array(offset+size+end.length);let index=0;
     for(const part of [...parts,...central,end]){result.set(part,index);index+=part.length;}return result;
   }
-  root.AurekaPlotExport={defaults,settings,figure,arrow,svgRecord,imageBytes,archive,copy};
+  root.AurekaPlotExport={defaults,noteDefaults,noteKeys,annotations,settings,figure,arrow,svgRecord,imageBytes,archive,copy};
 })(window);
