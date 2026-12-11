@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 import struct
 import zipfile
 
@@ -14,6 +15,7 @@ from aureka_flow import server
 from aureka_flow.engine import AnalysisEngine, GateSpec, ProjectSpec
 from aureka_flow.fcs_import import read_fcs_text
 from aureka_flow.sessions import SessionStore
+from aureka_flow.workflows.core import core
 from aureka_flow.workflows.core.core import analyze_fcs, inspect_fcs
 
 
@@ -46,6 +48,72 @@ def config(names=NAMES, state='embedded'):
     return {'schema_version': 'yeast-facs-analysis-config/v1', 'sample_id': 'synthetic-text',
             'evidence_kind': 'synthetic', 'channels': names[:2],
             'compensation': {'state': state, 'reason': 'Synthetic reference equations'}}
+
+
+@pytest.mark.parametrize('entrypoint', ['inspect', 'analyze'])
+@pytest.mark.parametrize('mutation', ['overwrite', 'replace'])
+def test_native_inspection_rejects_source_change_after_metadata_read(tmp_path, monkeypatch, entrypoint, mutation):
+    path = tmp_path / 'synthetic.fcs'
+    original = fcs()
+    replacement = fcs(overrides={'$P1G': '4'})
+    assert len(original) == len(replacement)
+    path.write_bytes(original)
+    before = path.stat()
+    read_header = core._read_header
+
+    def change_after_header(source):
+        parsed = read_header(source)
+        if mutation == 'replace':
+            other = tmp_path / 'replacement.fcs'
+            other.write_bytes(replacement)
+            # Equal length and mtime must not hide a different source file.
+            os.utime(other, ns=(before.st_atime_ns, before.st_mtime_ns))
+            other.replace(path)
+        else:
+            path.write_bytes(replacement)
+            # Deterministic even on filesystems with coarse timestamp resolution.
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+        return parsed
+
+    monkeypatch.setattr(core, '_read_header', change_after_header)
+    with pytest.raises(ValueError, match='input changed during inspection; result discarded'):
+        if entrypoint == 'inspect':
+            inspect_fcs(path)
+        else:
+            analyze_fcs(path, config(state='uncompensated'))
+    assert path.read_bytes() == replacement
+
+
+def test_native_inspection_checks_source_after_hashing(tmp_path, monkeypatch):
+    path = tmp_path / 'synthetic.fcs'
+    path.write_bytes(fcs())
+    digest_file = core.sha256_file
+
+    def replace_after_hash(source):
+        digest = digest_file(source)
+        other = tmp_path / 'replacement.fcs'
+        other.write_bytes(fcs(overrides={'$P1G': '4'}))
+        other.replace(path)
+        return digest
+
+    monkeypatch.setattr(core, 'sha256_file', replace_after_hash)
+    with pytest.raises(ValueError, match='input changed during inspection; result discarded'):
+        inspect_fcs(path)
+
+
+def test_stable_native_inspection_and_analysis_keep_source_and_settings(tmp_path):
+    path = tmp_path / 'synthetic.fcs'
+    data = fcs()
+    path.write_bytes(data)
+    inspection = inspect_fcs(path)
+    sample = analyze_fcs(path, config(state='uncompensated'))['samples'][0]
+    assert inspection['source'] == sample['source'] == {
+        'basename': path.name, 'sha256': hashlib.sha256(data).hexdigest()}
+    assert sample['processing']['detector_settings'] == inspection['channels']
+    assert inspection['channels'][0]['gain'] == '2'
+    assert sample['channels'][NAMES[0]]['median'] == 10.
+    assert sample['processing']['selected_event_ranges'] == [[0, 3]]
+    assert path.read_bytes() == data
 
 
 def test_dollar_detector_collision_restored_before_gain_compensation_and_gating(tmp_path):
