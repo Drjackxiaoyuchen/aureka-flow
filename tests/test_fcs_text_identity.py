@@ -239,3 +239,42 @@ def test_invalid_preprocessing_values_are_not_silently_repaired(tmp_path, field,
     path.write_bytes(data)
     with pytest.raises(ValueError):
         analyze_fcs(path, config())
+
+
+@pytest.mark.parametrize('operation', ['inspect', 'analyze'])
+@pytest.mark.parametrize('existing_output', [False, True])
+def test_changed_source_cli_preserves_outputs(tmp_path, monkeypatch, capsys, operation, existing_output):
+    """A detected race must not publish a fresh result or clobber prior results."""
+    from aureka_flow.workflows.core import cli
+
+    source = tmp_path / 'synthetic-café.fcs'
+    output = tmp_path / 'result.json'
+    source.write_bytes(fcs())
+    before = source.stat()
+    replacement = fcs(overrides={'$P1G': '4'})
+    read_header = core._read_header
+    sentinel = b'previous user result\n'
+    if existing_output:
+        output.write_bytes(sentinel)
+    args = [operation, str(source), '--output', str(output)]
+    if existing_output:
+        args += ['--overwrite']
+    if operation == 'analyze':
+        config_path = tmp_path / 'config.json'
+        config_path.write_text(json.dumps(config(state='uncompensated')), encoding='utf-8')
+        args += ['--config', str(config_path)]
+
+    def mutate(path):
+        result = read_header(path)
+        source.write_bytes(replacement)
+        os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+        return result
+
+    monkeypatch.setattr(core, '_read_header', mutate)
+    assert cli.main(args) == 2
+    captured = capsys.readouterr()
+    assert 'input changed during inspection; result discarded' in captured.err
+    assert 'Finish exporting' in captured.err
+    assert 'Wrote' not in captured.out
+    assert output.read_bytes() == sentinel if existing_output else not output.exists()
+    assert source.read_bytes() == replacement

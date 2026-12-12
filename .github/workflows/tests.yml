@@ -57,6 +57,7 @@ jobs:
       - run: python examples/verify_sample_overrides.py
       - run: python examples/verify_group_templates.py
       - run: python examples/verify_plot_records.py
+      - run: python examples/verify_fcs_source_stability.py
       - run: python -m aureka_flow workflow demo --output exports/workflow-demo
 
   container:

@@ -67,3 +67,10 @@ The [multi-annotation review](research/runs/2026-12-11-multiple-annotations.md) 
 ### 12 December 2026 integration scope
 
 The [FCS stability integration](research/runs/2026-12-12-inspection-main-integration.md) retains the accepted multi-annotation interface and repeats the frozen public reference on the combined source: all five import checks and nine literal rectangle checks pass; stored FlowJo counts remain 5/14 exact with maximum difference 690, so qualification remains false. This supersedes the earlier dates above for the latest reproduced check, without establishing vendor memberships or authentic FACSMelody/FACSChorus export compatibility.
+
+
+### 12 December 2026 independent native-source review
+
+The [independent integration](research/runs/2026-12-12-stability-review.md) reproduces gain/settings from one synthetic file being paired with a replacement's hash and events, then verifies rejection and preservation of new/existing CLI result paths on failure. Run `PYTHONPATH=. python examples/verify_fcs_source_stability.py` for a temporary-file demonstration; stable gain-2 signals retain median 10 and original event range `[0,3)`. File identity/size/integer modification/change timestamps provide best-effort detection, not a lock, atomic snapshot or universal export-completion signal; finish acquisition/export before analysis. The final native SHA-256 check remains.
+
+A fresh frozen public LSRII/FlowJo 10.6.2 run still passes all five import/processing/native/hash checks and nine literal rectangle diagnostics but only **5/14** stored gate counts match (maximum difference **690**); qualification remains false. No authentic version/settings-linked FACSMelody/FACSChorus fixture or independent vendor counts/memberships was obtained. Separate private Diva needs and instrument families remain explicit; this fix adds no live interface.
