@@ -58,3 +58,12 @@ The [layout acceptance](research/runs/2026-12-09-layout-review.md) uses 90,000 d
 ### 10 December 2026 plotting scope
 
 [Optional callout arrows](research/runs/2026-12-10-callout-arrows.md) retain the source, effective gates, full-event statistics and original display identities; independent checks use only 90,000 seeded synthetic events. This formatting-only change adds no compensation or gate calculation and does not qualify BD exports. The 9 December frozen LSRII/FlowJo 10.6.2 result above remains the latest reproduced public count check (5/14 exact, maximum difference 690); it was not rerun or tuned for arrows. Authentic permitted FACSMelody/FACSChorus data tied to a named export/software version, compensation history and independent vendor statistics/memberships are still missing. Keep private Diva validation separate.
+
+
+### 11 December 2026 annotation scope
+
+The [multi-annotation review](research/runs/2026-12-11-multiple-annotations.md) checks seeded synthetic scatter/histogram/overlay exports against original event indices, source hashes, effective gates and full-event statistics. Annotation settings add no analytical gate or compensation pass. The last reproduced public LSRII/FlowJo 10.6.2 count qualification remains the separate 9 December result (5/14 exact, maximum difference 690); this presentation change did not rerun or resolve it. Authentic version-linked FACSMelody/FACSChorus exports, compensation/export settings and matched independent vendor statistics/memberships remain necessary. No new private-data or hardware validation is claimed.
+
+### 12 December 2026 integration scope
+
+The [FCS stability integration](research/runs/2026-12-12-inspection-main-integration.md) retains the accepted multi-annotation interface and repeats the frozen public reference on the combined source: all five import checks and nine literal rectangle checks pass; stored FlowJo counts remain 5/14 exact with maximum difference 690, so qualification remains false. This supersedes the earlier dates above for the latest reproduced check, without establishing vendor memberships or authentic FACSMelody/FACSChorus export compatibility.

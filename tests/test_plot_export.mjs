@@ -6,7 +6,7 @@ const context={window:{},TextEncoder,TextDecoder,ArrayBuffer,Uint8Array,DataView
 vm.runInNewContext(fs.readFileSync('aureka_flow/static/plot-export.js','utf8'),context);
 const P=context.window.AurekaPlotExport,plain=x=>JSON.parse(JSON.stringify(x));
 assert.deepEqual(plain(P.settings({})),plain(P.defaults));
-for(const bad of [{schema_version:4},{width:NaN},{height:600},{font_size:25},{format:'pdf'},
+for(const bad of [{schema_version:5},{width:NaN},{height:600},{font_size:25},{format:'pdf'},
   {format:'png',width:2400,height:1800,scale:3},{title:'x'.repeat(121)},{note:'bad\nline'},
   {events:[0,1]},JSON.parse('{"__proto__":{}}'),{constructor:'x'}])assert.throws(()=>P.settings(bad));
 const graph={data:[{type:'scattergl',x:[0,1,2],y:[4,5,6],customdata:[2,8,11],marker:{color:[1,2,3]}},
@@ -43,7 +43,7 @@ assert.equal(P.figure(graph,{format:'png'},caption).data[0].type,'scattergl');
 assert.deepEqual(plain(P.copy({x:new Float32Array([1,2])})),{x:[1,2]});
 
 // Version-1 formatting presets upgrade without inventing a visible callout.
-assert.equal(P.settings({schema_version:1,title:'Legacy'}).schema_version,3);
+assert.equal(P.settings({schema_version:1,title:'Legacy'}).schema_version,4);
 assert.equal(P.settings({schema_version:1}).annotation_enabled,false);
 for(const bad of [{annotation_x:NaN},{annotation_x:-.1},{annotation_y:1.1},{annotation_y:'0.5'},
   {annotation_enabled:'yes'},{annotation_enabled:true},{annotation_text:'x'.repeat(161)},
@@ -114,3 +114,23 @@ for(const format of ['svg','png']){
 }
 assert.equal(JSON.stringify(arrowGraph),arrowBefore);
 console.log('Arrow checks passed: explicit paper targets, pixel vector geometry, legacy migration, validation and unchanged data/gates.');
+
+// Four independent slots retain order, per-note guards and original event identity.
+const extra={annotation_enabled:true,annotation_text:'Second <B>',annotation_x:.85,annotation_y:.2,
+  annotation_arrow_enabled:true,annotation_target_x:.6,annotation_target_y:.4};
+const multiInput={...arrowInput,annotation_items:[extra,{annotation_enabled:false,annotation_text:'Retained off'},
+  {annotation_enabled:true,annotation_text:'Fourth',annotation_x:.7,annotation_y:.9}]};
+const normalized=P.settings(multiInput);assert.equal(normalized.schema_version,4);assert.equal(normalized.annotation_items.length,3);
+extra.annotation_text='External mutation';assert.equal(normalized.annotation_items[0].annotation_text,'Second <B>');
+const multi=P.figure(arrowGraph,normalized,caption);
+assert.deepEqual(plain(multi.layout.annotations.filter(a=>a.name?.startsWith('aureka-user-callout')).map(a=>a.name)),['aureka-user-callout','aureka-user-callout-2','aureka-user-callout-4']);
+assert.deepEqual(plain(multi.layout.annotations.filter(a=>a.name?.startsWith('aureka-user-arrow')).map(a=>[a.x,a.y])),[[.6,.4],[.6,.4]]);
+assert.deepEqual(plain(multi.data[0].customdata),[2,8,11]);assert.deepEqual(plain(multi.layout.shapes),plain(arrowGraph.layout.shapes));
+for(const annotation_items of [null,{},[null],[{events:[1]}],[{annotation_x:NaN}],Array(4).fill({})])assert.throws(()=>P.settings({annotation_items}));
+assert.throws(()=>P.settings({schema_version:3,annotation_items:[]}));
+const legacy3=P.settings({...arrowInput,schema_version:3});assert.deepEqual(plain(legacy3.annotation_items),[]);assert.equal(legacy3.annotation_arrow_enabled,true);
+assert.throws(()=>P.figure(arrowGraph,{width:800,height:700,font_size:24,annotation_items:[{annotation_enabled:true,annotation_text:'长'.repeat(160),annotation_x:.5,annotation_y:.5}]},caption));
+const independent=P.annotations(normalized);independent[1].annotation_x=0;assert.equal(normalized.annotation_items[0].annotation_x,.85);
+console.log('Multiple callout checks passed: four slots, independent visibility/geometry, strict nested settings, old presets and complete-text guards.');
+
+const order=multi.layout.annotations.map(a=>a.name||'');assert(order.lastIndexOf('aureka-user-arrow-2')<order.indexOf('aureka-user-callout')); // every label stays above every arrow
