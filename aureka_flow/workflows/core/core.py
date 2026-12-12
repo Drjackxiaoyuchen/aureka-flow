@@ -104,14 +104,24 @@ def sha256_file(path):
 
 def inspect_fcs(path):
     """Read bounded HEADER/TEXT and file hash, not event DATA. Export a whitelist."""
+    path = Path(path)
+    before = path.stat()
     version, meta = _read_header(path)
+    source_sha256 = sha256_file(path)
+    after = path.stat()
+    # Best-effort change detection across the separate TEXT/hash reads. Include
+    # identity for atomic replacement and timestamps for same-size overwrites.
+    fields = ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+    if any(getattr(before, field) != getattr(after, field) for field in fields):
+        raise ValueError("source.sha256: input changed during inspection; result discarded. "
+                         "Finish exporting the FCS file, then retry.")
     channels = []
     for i in range(1, int(meta["par"]) + 1):
         channels.append({"number": i, "detector": meta[f"p{i}n"],
                          "range": meta.get(f"p{i}r"), "gain": meta.get(f"p{i}g"),
                          "amplification": meta.get(f"p{i}e"), "voltage": meta.get(f"p{i}v")})
     return {"schema_version": "yeast-facs-inspection/v1", "inspection_scope": "HEADER_TEXT_only_not_event_validation",
-            "source": {"basename": Path(path).name, "sha256": sha256_file(path)},
+            "source": {"basename": path.name, "sha256": source_sha256},
             "fcs_version": version, "event_count_declared": int(meta["tot"]),
             "data_type": meta.get("datatype"), "mode": meta.get("mode"), "channels": channels,
             "acquisition": {k: meta.get(k) for k in ("date", "btim", "etim", "timestep")},

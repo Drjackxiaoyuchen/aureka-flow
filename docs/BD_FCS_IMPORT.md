@@ -22,6 +22,10 @@ Browser and native analysis require decoded DATA values to match `$TOT × $PAR` 
 
 The [28 November compatibility record](research/runs/2026-11-28.md) documents 17 independent synthetic import cases, including gain/Time and spillover equations, plus the separate frozen public reference. These checks do not establish FACSMelody/FACSChorus export compatibility or vendor gate-count agreement.
 
+For native HEADER/TEXT inspection and native analysis, finish exporting before opening a file. If its file identity, size or modification/change timestamps differ between the initial metadata read and the completed SHA-256 pass, Aureka rejects the inspection with `input changed during inspection; result discarded`. Retry after the export is complete. This prevents detected changes from pairing earlier detector settings with a later file hash. Native analysis also retains its final source-hash check.
+
+This is best-effort filesystem change detection, not an atomic snapshot or a watched export folder. Timestamp precision and file identifiers depend on the filesystem; changes that leave all observed attributes unchanged can escape detection. Browser intake already parses its uploaded byte buffer and is unaffected. The [11 December record](research/runs/2026-12-11-fcs-inspection-stability.md) distinguishes synthetic replacement tests from the separate public reference and unverified hardware compatibility.
+
 **Source values** means no additional compensation by Aureka. These values include FlowKit's standard FCS gain/log/time preprocessing. They may already reflect processing performed before export. The presence or absence of an embedded matrix cannot by itself establish that history.
 
 **Embedded FCS spillover** applies the usable embedded matrix to the source values. Confirm the acquisition/export settings first to avoid applying compensation twice. Conflicting `SPILL` and `SPILLOVER` matrices, non-finite coefficients and matrices that cannot be parsed/applied are unavailable, with an explicit error. Equivalent numeric representations of the same matrix are accepted. Source-value analysis remains available; choosing the unavailable matrix does not silently fall back to another mode.
@@ -59,3 +63,14 @@ The [layout acceptance](research/runs/2026-12-09-layout-review.md) uses 90,000 d
 ### 11 December 2026 annotation scope
 
 The [multi-annotation review](research/runs/2026-12-11-multiple-annotations.md) checks seeded synthetic scatter/histogram/overlay exports against original event indices, source hashes, effective gates and full-event statistics. Annotation settings add no analytical gate or compensation pass. The last reproduced public LSRII/FlowJo 10.6.2 count qualification remains the separate 9 December result (5/14 exact, maximum difference 690); this presentation change did not rerun or resolve it. Authentic version-linked FACSMelody/FACSChorus exports, compensation/export settings and matched independent vendor statistics/memberships remain necessary. No new private-data or hardware validation is claimed.
+
+### 12 December 2026 integration scope
+
+The [FCS stability integration](research/runs/2026-12-12-inspection-main-integration.md) retains the accepted multi-annotation interface and repeats the frozen public reference on the combined source: all five import checks and nine literal rectangle checks pass; stored FlowJo counts remain 5/14 exact with maximum difference 690, so qualification remains false. This supersedes the earlier dates above for the latest reproduced check, without establishing vendor memberships or authentic FACSMelody/FACSChorus export compatibility.
+
+
+### 12 December 2026 independent native-source review
+
+The [independent integration](research/runs/2026-12-12-stability-review.md) reproduces gain/settings from one synthetic file being paired with a replacement's hash and events, then verifies rejection and preservation of new/existing CLI result paths on failure. Run `PYTHONPATH=. python examples/verify_fcs_source_stability.py` for a temporary-file demonstration; stable gain-2 signals retain median 10 and original event range `[0,3)`. File identity/size/integer modification/change timestamps provide best-effort detection, not a lock, atomic snapshot or universal export-completion signal; finish acquisition/export before analysis. The final native SHA-256 check remains.
+
+A fresh frozen public LSRII/FlowJo 10.6.2 run still passes all five import/processing/native/hash checks and nine literal rectangle diagnostics but only **5/14** stored gate counts match (maximum difference **690**); qualification remains false. No authentic version/settings-linked FACSMelody/FACSChorus fixture or independent vendor counts/memberships was obtained. Separate private Diva needs and instrument families remain explicit; this fix adds no live interface.
