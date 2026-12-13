@@ -70,6 +70,29 @@ def test_empty_constant_and_nonfinite_histograms():
     assert empty['median_x'] is None
 
 
+@pytest.mark.parametrize('bins', [32, 64])
+def test_comparison_preserves_exact_common_edges_with_negative_and_nonfinite_values(bins):
+    engine, first, x = one_channel([-2, -1, 0, 1, 2, 3, 4, 5])
+    buffer = io.BytesIO()
+    flowio.create_fcs(buffer, [10., 11., 12.], ['Signal-A'])
+    second = engine.load(buffer.getvalue(), 'second.fcs')['id']
+    # Controlled nonfinite values are independent of FCS metadata conversion.
+    engine.events(engine.record(first), 'raw')[-1, 0] = np.nan
+    engine.events(engine.record(second), 'raw')[-1, 0] = np.inf
+    spec = ComparisonSpec(sample_ids=[first, second], x=x, histogram_bins=bins)
+    result = engine.compare(spec)
+    edges = np.linspace(-2, 11, bins + 1)
+    for histogram, finite, total in zip(result['histograms'], [[-2,-1,0,1,2,3,4], [10,11]], [8,3]):
+        counts, _ = np.histogram(finite, bins=edges)
+        assert histogram['edges'] == edges.tolist()
+        assert histogram['counts'] == counts.tolist()
+        assert histogram['finite_count'] == sum(counts) == len(finite)
+        assert histogram['x'] == ((edges[:-1] + edges[1:]) / 2).tolist()
+        assert histogram['percent'] == pytest.approx((counts * 100 / len(finite)).tolist())
+        row = next(r for r in result['rows'] if r['sample_id'] == histogram['sample_id'])
+        assert row['count'] == total and row['nonfinite_x'] == 1
+
+
 def test_histogram_api_and_event_export_do_not_require_a_dummy_y_channel(monkeypatch):
     engine,uid,x=one_channel([0,1,2,3,4])
     monkeypatch.setattr(server,'sessions',SessionStore(factory=lambda:engine))
