@@ -4,7 +4,7 @@ const colors = ['#4200ac', '#6fc0a9', '#9270cf', '#3d328f', '#a6d7c8', '#b49ae2'
 const startup = new URLSearchParams(window.location.search);
 const state = {samples: [], gates: [], selected: startup.get('sample'), population: 'root', tab: 'explore',
   selection: null, tool: 'select', view: null, revision: 0, compareIds: new Set(), busy: 0, dirty: false};
-let gateDrawing, gatePlotEditor, drawingInfo=null, annotationPosition, figureLayoutUI, annotationListUI;
+let gateDrawing, gatePlotEditor, drawingInfo=null, annotationPosition, figureLayoutUI, annotationListUI, histogramBatchUI;
 const axisRanges=AurekaAxisRanges.create(),rangeBindings=new WeakMap();
 const drawingTools=[['box-tool','select'],['ellipse-tool','ellipse'],['lasso-tool','lasso'],['freehand-tool','freehand'],['zoom-tool','zoom'],['pan-tool','pan']];
 const fmt = v => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: 3});
@@ -34,7 +34,7 @@ async function run(action, label='Calculating across all events…') {
   figureLayoutUI?.updateControls();
   try {await action();} catch (error) {notice(error.message || String(error), true);}
   finally {
-    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();updatePlotExportControls();figureLayoutUI?.updateControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
+    state.busy--; if (!state.busy) {$('busy').hidden = true; document.querySelectorAll('button, #loaded select').forEach(x => x.disabled = false);updatePlotControls();updateDrawingControls();updateGateHistoryControls();updatePlotExportControls();figureLayoutUI?.updateControls();histogramBatchUI?.updateControls();renderSampleGroups();if($('xml-dialog')?.open)updateXmlReview();}
   }
 }
 async function download(url, data, filename) {
@@ -844,6 +844,8 @@ function openPlotExport(mode){
       display:mode==='overlay'?{normalization,histograms:comparison.histograms}:{population_count:view.population_count,
         display_count:view.display_count,context:view.context?{population:view.context.population,population_count:view.context.population_count,display_count:view.context.display_count}:null,
         histogram:view.histogram||null,plot_style:$('plot-type').value}}});
+    if(mode==='overlay')state.plotExport.batch_axes=AurekaPlotExport.copy({xaxis:graph._fullLayout?.xaxis.range,yaxis:graph._fullLayout?.yaxis.range});
+    $('open-batch-figures').hidden=mode!=='overlay';
     $('plot-export-source').textContent=`${sample} · ${population}. Export uses this rendered snapshot.`;
     fillPlotExportSettings(state.plotExportSettings||AurekaPlotExport.defaults);$('plot-export-error').textContent='';$('plot-export-dialog').showModal();updatePlotExportControls();
   }catch(error){notice(error.message,true);}
@@ -867,6 +869,8 @@ async function exportPlotPackage(){
   }catch(error){$('plot-export-error').textContent=error.message;throw error;}
 }
 function bind() {
+  histogramBatchUI=AurekaHistogramBatch.createUI({saveFile:saveLocalFile,run,notice,isBusy:()=>!!state.busy});
+  $('open-batch-figures').onclick=()=>{try{histogramBatchUI.open(state.plotExport,plotExportSettings());}catch(error){$('plot-export-error').textContent=error.message;}};
   annotationListUI=AurekaAnnotationList.create({onChange:()=>{$('plot-export-error').textContent='';updatePlotExportControls();},isBusy:()=>!!state.busy});
   figureLayoutUI=AurekaFigureLayoutUI.create({capture:()=>({context:state.plotExport,settings:plotExportSettings()}),
     remember:s=>{state.plotExportSettings=s;},saveFile:saveLocalFile,run,notice,isBusy:()=>!!state.busy});

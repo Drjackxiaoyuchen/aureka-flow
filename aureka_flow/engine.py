@@ -986,7 +986,7 @@ class AnalysisEngine:
             centers = ((edges[:-1] + edges[1:]) / 2).tolist()
             for uid, label, values in distributions:
                 counts, _ = np.histogram(values, bins=edges)
-                histogram.append({"sample_id": uid, "sample": label, "x": centers,
+                histogram.append({"sample_id": uid, "sample": label, "x": centers, "edges": edges.tolist(),
                                   "counts": counts.tolist(), "finite_count": len(values),
                                   "percent": (counts * 100 / len(values)).tolist() if len(values) else [0.] * spec.histogram_bins,
                                   "modal": (counts * 100 / counts.max()).tolist() if counts.max() else [0.] * spec.histogram_bins})

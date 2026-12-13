@@ -29,3 +29,6 @@ The SVG embeds a **compact provenance manifest**, including per-panel calculatio
 SVG composition keeps the already exported vector marks and namespaces panel IDs/references, including duplicate captures of a graph. It does not remap detectors, merge populations, relink axes or rerun compensation. A 24-MB in-tab snapshot limit and the existing 32-MB ZIP limit can reject dense combinations. Remove a panel or capture a histogram to reduce snapshot size. PNG still retains all plotted arrays in its sidecar, so changing image format does not remove the record-size limit. Nothing is silently downsampled to fit.
 
 The [8 December ledger](research/runs/2026-12-08-figure-layouts.md) and [9 December integration](research/runs/2026-12-09-layout-annotation-integration.md) distinguish automated/offline evidence from the blocked browser checks. This focused grid does not add FlowJo workspace/layout round trips, dynamic batching, linked axes, PDF/TIFF, multiple editable layout objects or a reusable analytical template library.
+
+
+[Per-sample histogram batches](HISTOGRAM_BATCH.md) are available from the comparison overlay export dialog. They generate individually numbered figures with shared comparison axes/bins after source review; this frozen layout grid does not gain analytical replay or dynamic multi-panel batching.

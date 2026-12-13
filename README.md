@@ -49,7 +49,8 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Report an experiment | User-declared condition/replicate/batch metadata, comparability warnings and offline HTML/JSON/ZIP reports from exact saved gate membership. |
 | Run a reproducible batch | Explicit processing and sample manifests, source-bound external QC masks, fresh outputs and file-hash receipts via `aureka-flow-workflow`. |
 | Link decoded sort-seq counts | Explicit sample/bin/sequencing/variant identities with missing counts and read denominators preserved. |
-| Export editable figures | SVG vector points/gates/axes or high-resolution PNG, editable title/note, one draggable text callout with numeric X/Y and keyboard controls, reusable export presets and a ZIP figure record with source hashes. [Export guide](docs/PLOT_EXPORT.md). |
+| Export editable figures | SVG vector points/gates/axes or high-resolution PNG, editable title/note, up to four independently editable text/arrow callouts with numeric X/Y and keyboard controls, reusable export presets and a ZIP figure record with source hashes. [Export guide](docs/PLOT_EXPORT.md). |
+| Batch sample figures | Reviewed per-source SVG/PNG histograms with common comparison axes/bins and source-bound records; [batch guide](docs/HISTOGRAM_BATCH.md). |
 | Save and reproduce | Gate-project JSON, GatingML, event/statistics CSVs and plot PNGs. |
 | Download an analysis | One ZIP containing statistics, optional gated events, project, GatingML and a provenance manifest. |
 | Share a server | Per-browser sessions, idle expiration, configurable budgets and Docker/Render deployment. |

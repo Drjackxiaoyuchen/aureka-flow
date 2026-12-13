@@ -40,3 +40,6 @@ To learn the underlying toolkit directly, use the official [FlowKit tutorial ser
 The [workspace validation command](../README.md#compare-with-a-human-flowjo-workspace) reads a supplied `.wsp` and matching FCS files. It compares stored human counts with fresh FlowKit calculations and produces a local HTML report, comparison table and source hashes. Inputs and outputs remain excluded from the public repository.
 
 This example requires your own matching inputs, or a separately obtained upstream public data set. It replays existing gates; it does not automatically choose gates or establish event-level agreement from counts alone.
+
+
+Run `PYTHONPATH=. python examples/verify_histogram_batch.py` for an independent 90,000-event batch reference. Add `--package /path/to/synthetic-batch.zip` to check a real browser SVG/PNG batch. [Setup and expected counts](../docs/HISTOGRAM_BATCH.md#synthetic-demonstration). No private inputs are required.
