@@ -57,7 +57,7 @@ def main():
     code = """const fs=require('fs'),vm=require('vm'),c={window:{},TextEncoder,TextDecoder};
 for(const n of ['plot-export','histogram-batch'])vm.runInNewContext(fs.readFileSync('aureka_flow/static/'+n+'.js','utf8'),c);
 process.stdout.write(JSON.stringify(c.window.AurekaHistogramBatch.prepare(JSON.parse(fs.readFileSync(0,'utf8')),{width:1000,height:800})));"""
-    prepared = json.loads(subprocess.run(['node','-e',code], input=json.dumps(context), text=True,
+    prepared = json.loads(subprocess.run(['node','-e',code], input=json.dumps(context), text=True, encoding='utf-8',
                                         capture_output=True, check=True).stdout)
     assert [p['statistics']['count'] for p in prepared['panels']] == [27189,27250,27229]
     if args.package:
