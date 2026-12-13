@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Shared browser/native preprocessing validation rejects invalid applied gain, Time timestep and amplification metadata before constructing a sample, with keyword-specific diagnostics. Missing defaults, Time gain handling, legacy logarithmic offset behavior, measured non-finite DATA, event order and source hashes are preserved. Mixed-ZIP and independent synthetic arithmetic references pass; see the [13 December record](research/runs/2026-12-13-preprocessing-metadata.md).
+
 - Reconciled the FCS inspection fix in PR #27 with accepted four-slot annotation main #28, retaining both changes and the latest CI. See the [12 December integration record](research/runs/2026-12-12-inspection-main-integration.md). The PR remains separate from the running primary app and main until accepted.
 
 - Native FCS inspection now rejects detected source changes across its metadata/hash reads, preventing old detector settings from being paired with a replacement file's SHA-256. Same-size overwrite/replacement regressions and the stable source/settings reference pass; native analysis retains its final hash check. See the [11 December record](research/runs/2026-12-11-fcs-inspection-stability.md) and [12 December independent review](research/runs/2026-12-12-stability-review.md), including CLI result-preservation cases and a portable synthetic demonstration. Best-effort filesystem detection; no atomic snapshot, watched folder or hardware qualification is implied.

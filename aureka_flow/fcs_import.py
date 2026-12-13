@@ -6,6 +6,7 @@ literal metadata/labels through its public FlowData attributes before FlowKit
 constructs channel mappings or preprocesses/compensates events.
 """
 import io
+import math
 from pathlib import Path
 import re
 
@@ -78,12 +79,40 @@ def read_fcs_text(source):
     return header[:6].decode(), metadata
 
 
+def _validate_preprocessing_metadata(metadata):
+    """Validate numeric settings used by the pinned Sample preprocessing."""
+    def check(key, count, *, positive):
+        if key not in metadata:
+            return  # Retain the pinned reader's defaults for absent keywords.
+        requirement = 'a finite positive number' if positive else 'two finite nonnegative numbers'
+        try:
+            values = [float(part) for part in metadata[key].split(',')]
+        except ValueError:
+            values = []
+        if len(values) != count or any(not math.isfinite(x) or (x <= 0 if positive else x < 0)
+                                       for x in values):
+            raise ValueError(f"FCS preprocessing ${key.upper()}: expected {requirement}. "
+                             "Review the acquisition settings and re-export the FCS file.")
+
+    has_time = False
+    for number in range(1, int(metadata['par']) + 1):
+        is_time = metadata[f'p{number}n'].lower() == 'time'
+        has_time = has_time or is_time
+        # FlowKit ignores gain on Time, but still applies its amplification pair.
+        if not is_time:
+            check(f'p{number}g', 1, positive=True)
+        check(f'p{number}e', 2, positive=False)
+    if has_time:
+        check('timestep', 1, positive=True)
+
+
 def load_fcs_sample(source, **sample_options):
     """Use the same exact detector/keyword identities in browser and batch."""
     import flowio
     import flowkit
 
     _, metadata = read_fcs_text(source)
+    _validate_preprocessing_metadata(metadata)
     data = flowio.FlowData(io.BytesIO(source) if isinstance(source, bytes) else str(source))
     # FlowIO has already decoded DATA using these fields. Refuse inconsistent
     # interpretations instead of attaching restored names to different events.
