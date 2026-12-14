@@ -118,14 +118,23 @@
     if(format==='svg')return new TextEncoder().encode(decodeURIComponent(payload));
     throw Error('Expected a base64 PNG.');
   }
-  // ZIP store method: two bounded UTF-8 files, CRC-32 and standard central directory.
+  // ZIP store method: bounded UTF-8 files, CRC-32 and standard central directory.
   function archive(files){
     if(files.length!==2||new Set(files.map(f=>f.name)).size!==2||!files.some(f=>f.name==='plot-record.json'))throw Error('A plot package contains an image and its record.');
+    if(files.some(f=>!/^plot\.(?:svg|png)$|^plot-record\.json$/.test(f.name)))throw Error('Invalid plot package member.');
+    return zip(files);
+  }
+  function batchArchive(files){
+    if(files.length<2||files.length>13||new Set(files.map(f=>f.name)).size!==files.length||
+      files.filter(f=>f.name==='batch-record.json').length!==1||
+      files.some(f=>!/^sample-\d{2}\.(?:svg|png)$|^batch-record\.json$/.test(f.name)))throw Error('A batch contains 1–12 sample images and batch-record.json.');
+    return zip(files);
+  }
+  function zip(files){
     const enc=new TextEncoder(),parts=[],central=[];let offset=0,total=0;
     function crc(bytes){let n=0xffffffff;for(const b of bytes){n^=b;for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);}return (n^0xffffffff)>>>0;}
     function header(length,signature){const b=new Uint8Array(length);new DataView(b.buffer).setUint32(0,signature,true);return b;}
     for(const file of files){
-      if(!/^plot\.(?:svg|png)$|^plot-record\.json$/.test(file.name))throw Error('Invalid plot package member.');
       const name=enc.encode(file.name),bytes=file.bytes;total+=bytes.length;
       if(total>32000000)throw Error('Plot package exceeds 32 MB. Reduce image size.');
       const sum=crc(bytes),local=header(30,0x04034b50),lv=new DataView(local.buffer);
@@ -141,5 +150,5 @@
     const result=new Uint8Array(offset+size+end.length);let index=0;
     for(const part of [...parts,...central,end]){result.set(part,index);index+=part.length;}return result;
   }
-  root.AurekaPlotExport={defaults,noteDefaults,noteKeys,annotations,settings,figure,arrow,svgRecord,imageBytes,archive,copy};
+  root.AurekaPlotExport={defaults,noteDefaults,noteKeys,annotations,settings,figure,arrow,svgRecord,imageBytes,archive,batchArchive,copy};
 })(window);
