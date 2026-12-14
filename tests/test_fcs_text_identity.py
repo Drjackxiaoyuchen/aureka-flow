@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import struct
 import zipfile
 
@@ -24,7 +25,7 @@ NAMES = ['FITC$-A', 'FITC-A', 'Time']
 SPILL = '2,FITC$-A,FITC-A,1,0.1,0.2,1'
 
 
-def fcs(names=NAMES, *, delimiter='|', encoding='utf-8', extra=(), padding=0, overrides=None):
+def fcs(names=NAMES, *, delimiter='|', encoding='utf-8', extra=(), padding=0, overrides=None, omit=()):
     """Write explicit HEADER/TEXT and little-endian floats without FlowIO."""
     end = 8192 + EVENTS.size * 4 - 1
     pairs = [('$BYTEORD', '1,2,3,4'), ('$DATATYPE', 'F'), ('$MODE', 'L'), ('$PAR', '3'),
@@ -35,6 +36,7 @@ def fcs(names=NAMES, *, delimiter='|', encoding='utf-8', extra=(), padding=0, ov
         pairs += [(f'$P{i}N', name), (f'$P{i}B', '32'), (f'$P{i}R', '262144'), (f'$P{i}E', '0,0'),
                   (f'$P{i}G', '2' if i == 1 else '1'), (f'$P{i}S', 'Reporter$ café')]
     pairs = [(key, (overrides or {}).get(key, value)) for key, value in pairs]
+    pairs = [(key, value) for key, value in pairs if key not in omit]
     pairs += list(extra)
     text = (delimiter + delimiter.join(part.replace(delimiter, delimiter*2)
                                       for pair in pairs for part in pair) + delimiter).encode(encoding)
@@ -239,6 +241,139 @@ def test_invalid_preprocessing_values_are_not_silently_repaired(tmp_path, field,
     path.write_bytes(data)
     with pytest.raises(ValueError):
         analyze_fcs(path, config())
+
+
+@pytest.mark.parametrize('field,value', [
+    ('$P1G', '0'), ('$P1G', '-2'), ('$P1G', 'nan'), ('$P1G', 'inf'), ('$P1G', '-inf'),
+    ('$P1G', '1e309'), ('$P1G', 'invalid'),
+    ('$TIMESTEP', '0'), ('$TIMESTEP', '-0.25'), ('$TIMESTEP', 'nan'),
+    ('$TIMESTEP', 'inf'), ('$TIMESTEP', '-inf'), ('$TIMESTEP', '1e309'),
+    ('$P1E', 'nan,0'), ('$P1E', '0,nan'), ('$P1E', 'inf,1'), ('$P1E', '1,inf'),
+    ('$P1E', '-1,1'), ('$P1E', '1,-1'), ('$P1E', '0'), ('$P1E', '0,0,0'),
+])
+def test_invalid_preprocessing_metadata_rejected_before_sample_creation(tmp_path, field, value):
+    data = fcs(overrides={field: value})
+    path = tmp_path / 'invalid-preprocessing.fcs'
+    path.write_bytes(data)
+    # HEADER inspection reports declarations; it does not qualify event decoding.
+    assert inspect_fcs(path)['source']['sha256'] == hashlib.sha256(data).hexdigest()
+    engine = AnalysisEngine()
+    message = 'FCS preprocessing ' + field
+    with pytest.raises(ValueError, match=re.escape(message)):
+        engine.load(data, path.name)
+    assert not engine.samples
+    with pytest.raises(ValueError, match=re.escape(message)):
+        analyze_fcs(path, config(state='uncompensated'))
+    assert path.read_bytes() == data
+
+
+@pytest.mark.parametrize('omit', [(), ('$P1G', '$P2G', '$P3G', '$P1E', '$P2E', '$P3E', '$TIMESTEP')])
+def test_valid_preprocessing_retains_defaults_source_order_and_time_gain_exception(tmp_path, omit):
+    data = fcs(overrides={'$P1G': '2e0', '$P3G': '0', '$TIMESTEP': '2.5e-1'}, omit=omit)
+    path = tmp_path / 'valid.fcs';path.write_bytes(data)
+    e = AnalysisEngine();info = e.load(data, path.name);rec = e.record(info['id'])
+    expected = EVENTS if omit else EVENTS / [2., 1., 4.]
+    np.testing.assert_array_equal(rec.sample.get_events(source='raw'), expected)
+    native = analyze_fcs(path, config(state='uncompensated'))['samples'][0]
+    assert native['channels'][NAMES[0]]['median'] == np.median(expected[:, 0])
+    assert native['processing']['selected_event_ranges'] == [[0, 3]]
+    assert native['source']['sha256'] == info['sha256'] == hashlib.sha256(data).hexdigest()
+    if not omit: assert rec.sample.metadata['p3g'] == '0'
+
+
+def test_unused_timestep_and_measured_nonfinite_events_are_not_repaired(tmp_path):
+    names = NAMES[:2] + ['Other']
+    data = fcs(names, overrides={'$TIMESTEP': 'nan'})
+    # These are DATA measurements, separate from invalid preprocessing settings.
+    data = data[:-36] + struct.pack('<9f', float('nan'), 6., 8., 10., 2., 1., 20., 4., 4.)
+    path = tmp_path / 'measured-nonfinite.fcs';path.write_bytes(data)
+    e = AnalysisEngine();info = e.load(data, path.name);sample = e.record(info['id']).sample
+    assert sample.metadata['timestep'] == 'nan' and sample.time_index is None
+    expected = EVENTS / [2., 1., 1.];expected[0, 0] = np.nan
+    np.testing.assert_array_equal(sample.get_events(source='raw'), expected)
+    native = analyze_fcs(path, config(names, 'uncompensated'))['samples'][0]
+    assert native['selected_count'] == 3
+    assert native['channels'][NAMES[0]]['finite_count'] == 2
+    assert native['channels'][NAMES[0]]['median'] == 7.5
+    assert native['processing']['selected_event_ranges'] == [[0, 3]]
+
+
+def test_legacy_log_zero_offset_keeps_pinned_reader_compatibility(tmp_path):
+    data = fcs(overrides={'$DATATYPE': 'I', '$P1E': '4,0', '$P1G': '1', '$P1R': '1024'})
+    data = data[:-36] + struct.pack('<9I', *EVENTS.astype(int).ravel())
+    path = tmp_path / 'legacy-log.fcs';path.write_bytes(data)
+    expected = EVENTS / [1., 1., 4.]
+    expected[:, 0] = 10 ** (4 * EVENTS[:, 0] / 1024)
+    e = AnalysisEngine();info = e.load(data, path.name);sample = e.record(info['id']).sample
+    assert sample.metadata['p1e'] == '4,0'
+    np.testing.assert_allclose(sample.get_events(source='raw'), expected)
+    native = analyze_fcs(path, config(state='uncompensated'))['samples'][0]
+    assert native['channels'][NAMES[0]]['median'] == pytest.approx(np.median(expected[:, 0]))
+    assert path.read_bytes() == data
+
+
+def test_invalid_preprocessing_member_does_not_discard_valid_zip_sample(monkeypatch):
+    monkeypatch.setattr(server, 'sessions', SessionStore())
+    good = fcs();bad = fcs(overrides={'$P1G': 'nan'});h = io.BytesIO()
+    with zipfile.ZipFile(h, 'w') as z:
+        z.writestr('valid.fcs', good);z.writestr('invalid-gain.fcs', bad)
+    with TestClient(server.app) as c:
+        response = c.post('/api/upload', files=[('files', ('preprocessing.zip', h.getvalue()))])
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert len(result['samples']) == len(result['errors']) == 1
+        assert result['samples'][0]['sha256'] == hashlib.sha256(good).hexdigest()
+        assert 'invalid-gain.fcs' in result['errors'][0]['filename']
+        assert 'FCS preprocessing $P1G' in result['errors'][0]['error']
+
+
+@pytest.mark.parametrize('names', [('Time', 'time', 'Signal-A'), ('time', 'TIME', 'Signal-A')])
+@pytest.mark.parametrize('gain', ['nan', '0', '2'])
+def test_ambiguous_time_parameters_rejected_without_selecting_last(tmp_path, names, gain):
+    data = fcs(names, overrides={'$P1G': gain})
+    path = tmp_path / 'ambiguous-time.fcs';path.write_bytes(data)
+    assert inspect_fcs(path)['source']['sha256'] == hashlib.sha256(data).hexdigest()
+    engine = AnalysisEngine()
+    with pytest.raises(ValueError, match='multiple Time parameters are ambiguous'):
+        engine.load(data, path.name)
+    assert not engine.samples
+    with pytest.raises(ValueError, match='multiple Time parameters are ambiguous'):
+        analyze_fcs(path, config(list(names), 'uncompensated'))
+    assert path.read_bytes() == data
+
+
+@pytest.mark.parametrize('existing_output', [False, True])
+def test_invalid_metadata_cli_preserves_new_or_existing_output(tmp_path, capsys, existing_output):
+    from aureka_flow.workflows.core import cli
+    path = tmp_path / 'invalid-gain.fcs';path.write_bytes(fcs(overrides={'$P1G':'0'}))
+    spec = tmp_path / 'config.json';spec.write_text(json.dumps(config(state='uncompensated')), encoding='utf-8')
+    output = tmp_path / 'result.json'
+    sentinel = b'Existing result\n'
+    if existing_output:output.write_bytes(sentinel)
+    code = cli.main(['analyze', str(path), '--config', str(spec), '--output', str(output), '--overwrite'])
+    captured = capsys.readouterr()
+    assert code == 2 and '$P1G' in captured.err and 'Review' in captured.err
+    assert 'Wrote' not in captured.out
+    if existing_output:assert output.read_bytes() == sentinel
+    else:assert not output.exists()
+
+
+def test_ambiguous_time_upload_preserves_existing_session_and_gates(monkeypatch):
+    monkeypatch.setattr(server, 'sessions', SessionStore())
+    with TestClient(server.app) as client, TestClient(server.app) as other:
+        loaded = client.post('/api/upload', files=[('files', ('valid.fcs', fcs()))]).json()
+        uid = loaded['samples'][0]['id']
+        gate = {'name':'Selected','kind':'range','x':{'channel':NAMES[0]},'bounds':[7,16,None,None]}
+        assert client.post('/api/gates',params={'sample_id':uid},json=gate).json()['count']==2
+        before = client.get('/api/state').json()
+        response = client.post('/api/upload', files=[('files', ('ambiguous.fcs', fcs(['Time','time','Signal-A'])))])
+        assert response.status_code==200
+        result = response.json()
+        assert not result['samples'] and len(result['errors'])==1
+        assert 'multiple Time parameters are ambiguous' in result['errors'][0]['error']
+        after = client.get('/api/state').json()
+        for key in ('samples','gates','gate_history'):assert after[key]==before[key]
+        assert not other.get('/api/state').json()['samples']
 
 
 @pytest.mark.parametrize('operation', ['inspect', 'analyze'])

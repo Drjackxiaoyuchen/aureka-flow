@@ -60,6 +60,7 @@ jobs:
       - run: python examples/verify_group_templates.py
       - run: python examples/verify_plot_records.py
       - run: python examples/verify_fcs_source_stability.py
+      - run: python examples/verify_fcs_preprocessing.py
       - run: python examples/verify_histogram_batch.py
       - run: python -m aureka_flow workflow demo --output exports/workflow-demo
 

@@ -43,3 +43,6 @@ This example requires your own matching inputs, or a separately obtained upstrea
 
 
 Run `PYTHONPATH=. python examples/verify_histogram_batch.py` for an independent 90,000-event batch reference. Add `--package /path/to/synthetic-batch.zip` to check a real browser SVG/PNG batch. [Setup and expected counts](../docs/HISTOGRAM_BATCH.md#synthetic-demonstration). No private inputs are required.
+
+
+`PYTHONPATH=. python examples/verify_fcs_preprocessing.py` writes temporary synthetic FCS bytes independently of the reader and checks gain/Time conversion, original masks/indices/hash, negative/nonfinite DATA and explicit metadata/Time-ambiguity rejection. It accepts no private input and does not qualify instrument exports. [Review and limits](../docs/research/runs/2026-12-14-preprocessing-independent-review.md).
