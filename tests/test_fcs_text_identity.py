@@ -327,6 +327,55 @@ def test_invalid_preprocessing_member_does_not_discard_valid_zip_sample(monkeypa
         assert 'FCS preprocessing $P1G' in result['errors'][0]['error']
 
 
+@pytest.mark.parametrize('names', [('Time', 'time', 'Signal-A'), ('time', 'TIME', 'Signal-A')])
+@pytest.mark.parametrize('gain', ['nan', '0', '2'])
+def test_ambiguous_time_parameters_rejected_without_selecting_last(tmp_path, names, gain):
+    data = fcs(names, overrides={'$P1G': gain})
+    path = tmp_path / 'ambiguous-time.fcs';path.write_bytes(data)
+    assert inspect_fcs(path)['source']['sha256'] == hashlib.sha256(data).hexdigest()
+    engine = AnalysisEngine()
+    with pytest.raises(ValueError, match='multiple Time parameters are ambiguous'):
+        engine.load(data, path.name)
+    assert not engine.samples
+    with pytest.raises(ValueError, match='multiple Time parameters are ambiguous'):
+        analyze_fcs(path, config(list(names), 'uncompensated'))
+    assert path.read_bytes() == data
+
+
+@pytest.mark.parametrize('existing_output', [False, True])
+def test_invalid_metadata_cli_preserves_new_or_existing_output(tmp_path, capsys, existing_output):
+    from aureka_flow.workflows.core import cli
+    path = tmp_path / 'invalid-gain.fcs';path.write_bytes(fcs(overrides={'$P1G':'0'}))
+    spec = tmp_path / 'config.json';spec.write_text(json.dumps(config(state='uncompensated')), encoding='utf-8')
+    output = tmp_path / 'result.json'
+    sentinel = b'Existing result\n'
+    if existing_output:output.write_bytes(sentinel)
+    code = cli.main(['analyze', str(path), '--config', str(spec), '--output', str(output), '--overwrite'])
+    captured = capsys.readouterr()
+    assert code == 2 and '$P1G' in captured.err and 'Review' in captured.err
+    assert 'Wrote' not in captured.out
+    if existing_output:assert output.read_bytes() == sentinel
+    else:assert not output.exists()
+
+
+def test_ambiguous_time_upload_preserves_existing_session_and_gates(monkeypatch):
+    monkeypatch.setattr(server, 'sessions', SessionStore())
+    with TestClient(server.app) as client, TestClient(server.app) as other:
+        loaded = client.post('/api/upload', files=[('files', ('valid.fcs', fcs()))]).json()
+        uid = loaded['samples'][0]['id']
+        gate = {'name':'Selected','kind':'range','x':{'channel':NAMES[0]},'bounds':[7,16,None,None]}
+        assert client.post('/api/gates',params={'sample_id':uid},json=gate).json()['count']==2
+        before = client.get('/api/state').json()
+        response = client.post('/api/upload', files=[('files', ('ambiguous.fcs', fcs(['Time','time','Signal-A'])))])
+        assert response.status_code==200
+        result = response.json()
+        assert not result['samples'] and len(result['errors'])==1
+        assert 'multiple Time parameters are ambiguous' in result['errors'][0]['error']
+        after = client.get('/api/state').json()
+        for key in ('samples','gates','gate_history'):assert after[key]==before[key]
+        assert not other.get('/api/state').json()['samples']
+
+
 @pytest.mark.parametrize('operation', ['inspect', 'analyze'])
 @pytest.mark.parametrize('existing_output', [False, True])
 def test_changed_source_cli_preserves_outputs(tmp_path, monkeypatch, capsys, operation, existing_output):

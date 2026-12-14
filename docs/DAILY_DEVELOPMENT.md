@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Independent preprocessing acceptance rejects ambiguous case-insensitive Time parameters before any silent last-column selection, preserves rejected-import session/gate state and CLI outputs, and adds a portable byte/arithmetic reference. Full batch/browser checks and the unchanged failed public-count qualification are recorded in the [14 December independent review](research/runs/2026-12-14-preprocessing-independent-review.md).
+
 - Reconciled pending preprocessing PR #29 with accepted histogram-batch main #30, retaining both feature sets, the accepted status of #27 and the current template queue. See the [14 December record](research/runs/2026-12-14-preprocessing-batch-integration.md). The running primary app remains preserved.
 
 - Shared browser/native preprocessing validation rejects invalid applied gain, Time timestep and amplification metadata before constructing a sample, with keyword-specific diagnostics. Missing defaults, Time gain handling, legacy logarithmic offset behavior, measured non-finite DATA, event order and source hashes are preserved. Mixed-ZIP and independent synthetic arithmetic references pass; see the [13 December record](research/runs/2026-12-13-preprocessing-metadata.md).

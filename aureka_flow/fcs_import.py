@@ -81,6 +81,12 @@ def read_fcs_text(source):
 
 def _validate_preprocessing_metadata(metadata):
     """Validate numeric settings used by the pinned Sample preprocessing."""
+    time_parameters = [number for number in range(1, int(metadata['par']) + 1)
+                       if metadata[f'p{number}n'].lower() == 'time']
+    if len(time_parameters) > 1:
+        raise ValueError("FCS preprocessing $PnN: multiple Time parameters are ambiguous. "
+                         "Review the acquisition settings and re-export one unambiguous Time parameter.")
+
     def check(key, count, *, positive):
         if key not in metadata:
             return  # Retain the pinned reader's defaults for absent keywords.
