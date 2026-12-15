@@ -351,6 +351,16 @@ def finite_number(value):
     return float(value) if np.isfinite(value) else None
 
 
+def _finite_axis_mean(values):
+    """Arithmetic mean of already finite values, without overflowing their sum."""
+    if not len(values):
+        return None
+    scale = np.max(np.abs(values))
+    if scale == 0:
+        return 0.0
+    return finite_number(np.mean(values / scale) * scale)
+
+
 class AnalysisEngine:
     GATE_HISTORY_STEPS = 20
     GATE_HISTORY_BYTES = 2 * 1024**2
@@ -1024,7 +1034,10 @@ class AnalysisEngine:
                         "median_x": finite_number(np.median(xf)) if len(xf) else None,
                         "median_y": finite_number(np.median(yf)) if len(yf) else None,
                         "nonfinite_x": int(mask.sum())-len(xf),
-                        "nonfinite_y": int(mask.sum())-len(yf) if y is not None else 0, "error": ""})
+                        "nonfinite_y": int(mask.sum())-len(yf) if y is not None else 0, "error": "",
+                        "mean_x": _finite_axis_mean(xf), "mean_y": _finite_axis_mean(yf),
+                        "finite_x": len(xf), "finite_y": len(yf),
+                        "intensity_statistics_space": "selected_axis_coordinates"})
             except (ValueError, KeyError) as exc:
                 rows.append({**base, "population": None, "parent": None, "path": "", "error": str(exc)})
         return {"rows": rows}

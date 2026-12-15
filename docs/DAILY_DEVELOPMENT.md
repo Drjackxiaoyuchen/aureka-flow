@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- All-populations JSON/CSV and optional analysis-ZIP tables include finite-event arithmetic means, per-axis finite denominators and explicit selected-axis coordinate semantics. Existing columns/order, medians, counts, memberships and source hashes remain intact; no plot sampling or histogram bins determine the means. See the [statistics guide](POPULATION_STATISTICS.md) and [15 December record](research/runs/2026-12-15-population-means.md). The on-screen median table and selected-population comparison export retain their previous fields.
+
 - Independent preprocessing acceptance rejects ambiguous case-insensitive Time parameters before any silent last-column selection, preserves rejected-import session/gate state and CLI outputs, and adds a portable byte/arithmetic reference. Full batch/browser checks and the unchanged failed public-count qualification are recorded in the [14 December independent review](research/runs/2026-12-14-preprocessing-independent-review.md).
 
 - Reconciled pending preprocessing PR #29 with accepted histogram-batch main #30, retaining both feature sets, the accepted status of #27 and the current template queue. See the [14 December record](research/runs/2026-12-14-preprocessing-batch-integration.md). The running primary app remains preserved.
