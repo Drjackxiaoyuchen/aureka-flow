@@ -671,21 +671,23 @@ async function updateComparison() {
   const all=state.capabilities?.population_table&&$('table-scope').value==='all';
   renderStats(all?(await json('/api/population-table',spec)).rows:data.rows);
   const normalization=state.capabilities?.histogram_overlays?$('overlay-normalization').value:'percent';
+  const labels=AurekaHistogramLabels.comparison(data.plot_record);
   const help={percent:'Area normalization: each nonempty sample sums to 100% of its finite population events.',counts:'Event counts: shows yield per bin; acquisition size and recovery can differ between samples.',modal:'Modal normalization: each nonempty sample peaks at 100%; area and population yield are not preserved.'};
   const titles={percent:'Population events per bin (%)',counts:'Event count',modal:'Peak-normalized bin height (%)'};
-  $('overlay-help').textContent=help[normalization];
+  $('overlay-help').textContent=help[normalization]+(labels.note?' '+labels.note:'');
   $('comparison-note').textContent=`${spec.histogram_bins||100} shared bins · ${spec.population==='root'?'All events':spec.population} · full-event distributions`;
   const traces=data.histograms.map(h=>{
     const color=colors[state.samples.findIndex(s=>s.id===h.sample_id)%colors.length];
-    return {type:'scatter',mode:'lines',x:h.x,y:h[normalization],name:h.sample+(h.finite_count===undefined?'':` · ${fmt(h.finite_count)} finite`),
+    const parameter=labels.parameters.find(p=>p.sample_id===h.sample_id);
+    return {type:'scatter',mode:'lines',x:h.x,y:h[normalization],name:AurekaHistogramLabels.plotlyText(h.sample+(labels.mixed_stains?' · '+parameter.label:'')+(h.finite_count===undefined?'':` · ${fmt(h.finite_count)} finite`)),
       line:{width:2,color,shape:'hvh'},fill:$('overlay-style').value==='filled'?'tozeroy':'none',fillcolor:color+'15',
       hovertemplate:normalization==='counts'?'%{x:.4g}<br>%{y:,} events<extra>%{fullData.name}</extra>':`%{x:.4g}<br>%{y:.2f}%${normalization==='modal'?' of peak':' of finite population events'}<extra>%{fullData.name}</extra>`};
   });
   const layout=baseLayout();layout.yaxis.title.text=titles[normalization];layout.yaxis.rangemode='tozero';layout.margin.t=70;
   layout.showlegend=true;layout.legend={orientation:'h',x:0,y:1.2,font:{size:10}};
-  layout.xaxis.title.text=labelAxis(spec.histogram_axis);
+  layout.xaxis.title.text=AurekaHistogramLabels.plotlyText(labels.axis_title);
   if(!traces.length)layout.annotations=[{xref:'paper',yref:'paper',x:.5,y:.5,text:'No compatible finite events to compare',showarrow:false}];
-  const coordinates=rangeCoordinates();axisRanges.apply(layout,coordinates.keys);
+  const coordinates=rangeCoordinates();coordinates.labels.x=labels.axis_title;axisRanges.apply(layout,coordinates.keys);
   $('histogram').removeAllListeners?.('plotly_relayout');
   await Plotly.react('histogram',traces,layout,{responsive:true,displaylogo:false,scrollZoom:true});
   bindAxisRanges($('histogram'),coordinates);state.comparison=data;
@@ -841,7 +843,7 @@ function openPlotExport(mode){
     state.plotExport=AurekaPlotExport.copy({graph:{data:graph.data,layout:graph.layout},caption,record:{
       schema:'aureka-flow-figure/v1',created_at:new Date().toISOString(),software:{aureka_flow:'0.5.0',plotly:Plotly.version},mode,
       calculation:record,statistics:mode==='overlay'?comparison.rows:view.populations,
-      display:mode==='overlay'?{normalization,histograms:comparison.histograms}:{population_count:view.population_count,
+      display:mode==='overlay'?{normalization,histograms:comparison.histograms,parameter_labels:AurekaHistogramLabels.comparison(record)}:{population_count:view.population_count,
         display_count:view.display_count,context:view.context?{population:view.context.population,population_count:view.context.population_count,display_count:view.context.display_count}:null,
         histogram:view.histogram||null,plot_style:$('plot-type').value}}});
     if(mode==='overlay')state.plotExport.batch_axes=AurekaPlotExport.copy({xaxis:graph._fullLayout?.xaxis.range,yaxis:graph._fullLayout?.yaxis.range});

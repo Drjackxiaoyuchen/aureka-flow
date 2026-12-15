@@ -45,3 +45,6 @@ The [11 December multi-annotation review](research/runs/2026-12-11-multiple-anno
 
 
 For one figure per comparison source using shared axes/bins, choose **Batch each sample · ZIP** in the overlay export dialog. Review counts and hashes before downloading. See [Per-sample histogram figures](HISTOGRAM_BATCH.md); this is separate from frozen multi-panel captures and formatting presets.
+
+
+Comparison and batch exports now retain [source-specific parameter labels](HISTOGRAM_BATCH.md#source-specific-parameter-labels). Mixed stains are shown explicitly; no stain name is used to remap a detector or recalculate a gate.

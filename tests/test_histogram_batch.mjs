@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 const ctx={window:{},TextEncoder,TextDecoder,atob};
-for(const name of ['plot-export','histogram-batch'])vm.runInNewContext(fs.readFileSync(`aureka_flow/static/${name}.js`,'utf8'),ctx);
+for(const name of ['plot-export','histogram-labels','histogram-batch'])vm.runInNewContext(fs.readFileSync(`aureka_flow/static/${name}.js`,'utf8'),ctx);
 const P=ctx.window.AurekaPlotExport,B=ctx.window.AurekaHistogramBatch,plain=x=>JSON.parse(JSON.stringify(x));
 // Independently specified synthetic bins: six finite events, two nonfinite;
 // one additional empty population must remain a real, zero-valued figure.
@@ -15,14 +15,24 @@ function context(normalization='counts'){
   return {batch_axes:{xaxis:[-2,4],yaxis:[0,3.5]},graph:{data:histograms.map(h=>({type:'scatter',mode:'lines',x:h.x.slice(),y:h[normalization].slice()})),
     layout:{xaxis:{range:[100,101],autorange:true},yaxis:{autorange:true},showlegend:true}},
     record:{mode:'overlay',created_at:'2026-12-13T00:00:00Z',software:{plotly:'3.7.0'},
-      calculation:{gate_revision:7,analysis:{sample_ids:['a','b'],sample_group:'Test',histogram_bins:3,population:'Cells',compensation:'raw'},
-        event_identity:'zero_based_original_FCS_DATA_order',sources:rows.map(r=>({source:{id:r.sample_id,filename:r.sample,sha256:r.sha256,origin:'Synthetic demo'},effective_gates:[{name:'Cells'}]}))},
+      calculation:{gate_revision:7,analysis:{sample_ids:['a','b'],sample_group:'Test',histogram_axis:'x',x:{channel:'Signal-A',transform:{kind:'linear'}},histogram_bins:3,population:'Cells',compensation:'raw'},
+        event_identity:'zero_based_original_FCS_DATA_order',sources:rows.map(r=>({source:{id:r.sample_id,filename:r.sample,sha256:r.sha256,origin:'Synthetic demo',channels:[{id:'Signal-A',stain:'',parameter_number:1}]},effective_gates:[{name:'Cells'}]}))},
       statistics:plain(rows),display:{normalization,histograms:plain(histograms)}}};
 }
 const original=context(),before=JSON.stringify(original),plan=B.prepare(original,{width:800,height:700});
 assert.equal(JSON.stringify(original),before);
 assert.deepEqual(plain(plan.panels.map(p=>p.filename)),['sample-01.svg','sample-02.svg']);
 assert.equal(plan.panels[0].statistics.count,8);assert.equal(plan.panels[0].histogram.finite_count,6);
+// The prototype graph's axis label must never be copied onto another source.
+const mixed=context();mixed.graph.layout.xaxis.title={text:'Signal-A · CD3 · linear'};
+mixed.record.calculation.sources[0].source.channels[0].stain='CD3';
+mixed.record.calculation.sources[1].source.channels[0].stain='CD19 <b> · 抗体';
+const labeled=B.prepare(mixed,{});
+assert(labeled.parameter_labels.mixed_stains);
+assert.equal(labeled.panels[0].figure.layout.xaxis.title.text,'Signal-A · CD3 · linear');
+assert.equal(labeled.panels[1].figure.layout.xaxis.title.text,'Signal-A · CD19 &lt;b&gt; · 抗体 · linear');
+assert.equal(labeled.panels[1].histogram_parameter.stain,'CD19 <b> · 抗体');
+assert.deepEqual(plain(labeled.panels[1].histogram),plain(mixed.record.display.histograms[1]));
 assert.deepEqual(plain(plan.panels[1].figure.data[0].y),[0,0,0]);
 for(const panel of plan.panels){
   assert.deepEqual(plain(panel.figure.layout.xaxis.range),[-2,4]);assert.equal(panel.figure.layout.xaxis.autorange,false);
@@ -41,7 +51,8 @@ for(const mutate of [c=>c.record.mode='explore',c=>c.record.calculation.analysis
   c=>c.record.display.histograms[0].percent[0]=Infinity,c=>c.graph.data[0].y=[1,2,3],
   c=>c.record.display.histograms[0].x=[0,1],c=>c.record.display.histograms[1].x=[-1,1,4],
   c=>delete c.record.display.histograms[0].edges,c=>c.record.display.histograms[0].edges=[0,1,1,2],
-  c=>c.record.display.histograms[1].edges=[-2,0,2,5]])reject(mutate);
+  c=>c.record.display.histograms[1].edges=[-2,0,2,5],c=>delete c.record.calculation.sources[0].source.channels,
+  c=>c.record.calculation.sources[1].source.channels[0].id='Signal-a'])reject(mutate);
 const annotation={annotation_enabled:true,annotation_text:'Shared note · 合成',annotation_x:.2,annotation_y:.8};
 assert(B.prepare(context(),annotation).panels.every(p=>p.figure.layout.annotations.some(a=>a.name==='aureka-user-callout')));
 // A failure partway through rendering returns no package (UI downloads only after resolution).

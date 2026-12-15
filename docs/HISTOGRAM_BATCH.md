@@ -30,3 +30,12 @@ node tests/test_histogram_batch.mjs
 ```
 
 The optional package check accepts the deterministic synthetic sources only and independently verifies source hashes, effective gates, full-event bin counts/denominators, shared axes, normalization, image hashes and vector SVG or PNG dimensions. See the [13 December evidence](research/runs/2026-12-13-histogram-batch.md). No authentic instrument compatibility is inferred.
+
+
+## Source-specific parameter labels
+
+Batch review shows each source’s exact detector, stain and transform label. Each individual figure resolves its X-axis title from that source, for either the analytical X or Y histogram selection; it does not copy the active sample’s stain label. Missing or ambiguous source parameter metadata blocks batching and asks for recalculation. Records retain a plain `histogram_parameter` per panel and `parameter_labels` for the comparison, alongside the unchanged original source metadata.
+
+If checked sources have different literal stains, including a blank, the overlay uses a detector-only shared axis, shows per-source labels in its legend and displays a comparability notice. A single source or identical stains uses its combined label. Case differences and whitespace are retained rather than normalized. These are source annotations; matching labels do not establish matching biology, settings or units. The same numerical bins/axis ranges are retained, and users can deliberately compare differing labels. Custom titles/notes/arrows remain user-authored.
+
+Run `PYTHONPATH=. python examples/verify_histogram_labels.py` for a 90,000-event synthetic reference. `--write-demo /new/directory` creates fresh synthetic FCS files. Upload all three, use linear FITC$-A/FITC-A axes, save an X histogram range named **Selected range** with `[0,29000)`, switch back to scatter, then compare that population with 64 shared bins. Try Histogram axis X and Y, add a **SYNTHETIC source-label reference** note, and export batches. Check a downloaded batch with `--package /path/to/batch.zip`. Three full-event counts are 28,999 each; the Y finite denominator remains distinct. See the [source-label review](research/runs/2026-12-15-source-labels.md).
