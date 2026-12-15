@@ -46,3 +46,6 @@ Run `PYTHONPATH=. python examples/verify_histogram_batch.py` for an independent 
 
 
 `PYTHONPATH=. python examples/verify_fcs_preprocessing.py` writes temporary synthetic FCS bytes independently of the reader and checks gain/Time conversion, original masks/indices/hash, negative/nonfinite DATA and explicit metadata/Time-ambiguity rejection. It accepts no private input and does not qualify instrument exports. [Review and limits](../docs/research/runs/2026-12-14-preprocessing-independent-review.md).
+
+
+`PYTHONPATH=. python examples/verify_histogram_labels.py` checks source-specific histogram labels, X/Y detector identity and 90,000 synthetic events. Optional `--write-demo /new/directory` produces generated FCS only; `--package /path/to/download.zip` independently checks an actual synthetic SVG/PNG batch. [Browser setup and limits](../docs/HISTOGRAM_BATCH.md#source-specific-parameter-labels).
