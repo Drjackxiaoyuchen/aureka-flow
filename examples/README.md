@@ -49,3 +49,6 @@ Run `PYTHONPATH=. python examples/verify_histogram_batch.py` for an independent 
 
 
 `PYTHONPATH=. python examples/verify_histogram_labels.py` checks source-specific histogram labels, X/Y detector identity and 90,000 synthetic events. Optional `--write-demo /new/directory` produces generated FCS only; `--package /path/to/download.zip` independently checks an actual synthetic SVG/PNG batch. [Browser setup and limits](../docs/HISTOGRAM_BATCH.md#source-specific-parameter-labels).
+
+
+`PYTHONPATH=. python examples/verify_population_means.py` checks a 65,536-event synthetic source, full-event means/finite denominators, source-order child membership and controlled binary64 cancellation/overflow cases. Optional `--write-demo /new/directory` creates synthetic FCS; `--download /path/to/file.csv` or `/path/to/analysis.zip` checks an actual browser export. [Setup and coordinate semantics](../docs/POPULATION_STATISTICS.md).

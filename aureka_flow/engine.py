@@ -5,6 +5,7 @@ import hashlib
 import copy
 import io
 import json
+import math
 import platform
 import re
 import threading
@@ -12,6 +13,7 @@ import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
@@ -349,6 +351,24 @@ class SampleRecord:
 
 def finite_number(value):
     return float(value) if np.isfinite(value) else None
+
+
+def _finite_axis_mean(values):
+    """Mean of finite binary64 coordinates, retaining cancellation residuals."""
+    if not len(values):
+        return None
+    try:
+        return finite_number(math.fsum(values) / len(values))
+    except OverflowError:
+        # A finite mean can have an overflowing sum (even an intermediate sum).
+        # Every finite binary64 value is an integer multiple of 2**-1074.
+        # Accumulate only one integer; do not allocate a Fraction per event or
+        # rescale away a tiny residual before large opposite values cancel.
+        total = 0
+        for value in values:
+            numerator, denominator = float(value).as_integer_ratio()
+            total += numerator << (1074 - (denominator.bit_length() - 1))
+        return float(Fraction(total, len(values) << 1074))
 
 
 class AnalysisEngine:
@@ -1024,7 +1044,10 @@ class AnalysisEngine:
                         "median_x": finite_number(np.median(xf)) if len(xf) else None,
                         "median_y": finite_number(np.median(yf)) if len(yf) else None,
                         "nonfinite_x": int(mask.sum())-len(xf),
-                        "nonfinite_y": int(mask.sum())-len(yf) if y is not None else 0, "error": ""})
+                        "nonfinite_y": int(mask.sum())-len(yf) if y is not None else 0, "error": "",
+                        "mean_x": _finite_axis_mean(xf), "mean_y": _finite_axis_mean(yf),
+                        "finite_x": len(xf), "finite_y": len(yf),
+                        "intensity_statistics_space": "selected_axis_coordinates"})
             except (ValueError, KeyError) as exc:
                 rows.append({**base, "population": None, "parent": None, "path": "", "error": str(exc)})
         return {"rows": rows}
