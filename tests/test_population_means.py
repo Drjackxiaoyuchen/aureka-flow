@@ -3,6 +3,8 @@ import csv
 import io
 import json
 import zipfile
+from fractions import Fraction
+from itertools import permutations
 
 import flowio
 import numpy as np
@@ -140,3 +142,49 @@ def test_means_and_units_survive_api_csv_and_analysis_bundle(monkeypatch):
             packed = next(csv.DictReader(io.StringIO(archive.read('all-populations.csv').decode())))
             assert packed == csv_row
             assert json.loads(archive.read('manifest.json'))['all_populations_included']
+
+
+@pytest.mark.parametrize('values', [
+    [1e16, 1., -1e16, 1.], [1e308, 1., -1e308],
+    [np.finfo(float).max]*2+[-np.finfo(float).max]*2+[1e-300],
+    [-np.finfo(float).max]*2+[np.finfo(float).max]*2+[-1e-300],
+    [np.finfo(float).max]*2+[-np.finfo(float).max]*2+[4*np.nextafter(0.,1.)],
+    [np.nextafter(0.,1.),2*np.nextafter(0.,1.),3*np.nextafter(0.,1.)],
+])
+def test_means_retain_small_residuals_against_exact_float_input_reference(values):
+    engine,uid=workspace(np.zeros(len(values)))
+    engine.events(engine.record(uid),'raw')[:,0]=values
+    expected=float(sum((Fraction.from_float(float(v)) for v in values),Fraction())/len(values))
+    with np.errstate(over='ignore'):
+        row=rows(engine,uid)[0]
+    assert row['mean_x']==expected and row['finite_x']==len(values)
+
+
+def test_cancellation_mean_is_stable_under_source_event_permutations():
+    engine,uid=workspace([0,0,0,0]);data=engine.events(engine.record(uid),'raw')
+    for order in set(permutations([1e16,1.,-1e16,1.])):
+        data[:,0]=order
+        assert rows(engine,uid)[0]['mean_x']==.5
+
+
+def test_actual_float32_source_cancellation_uses_full_population_not_display():
+    values=np.tile([2.**60,1.,-2.**60,1.],16384)
+    engine,uid=workspace(values);digest=engine.record(uid).digest
+    view=engine.view(ViewSpec(sample_id=uid,x=AxisSpec(channel='X'),y=AxisSpec(channel='X'),max_points=100))
+    row=rows(engine,uid)[0]
+    assert view['display_count']==100 and row['count']==row['finite_x']==65536
+    assert row['mean_x']==.5 and row['sha256']==digest
+
+
+def test_cancellation_reference_survives_http_csv_and_zip(monkeypatch):
+    engine,uid=workspace([2.**60,1.,-2.**60,1.])
+    monkeypatch.setattr(server,'sessions',SessionStore(factory=lambda:engine))
+    spec={'sample_ids':[uid],'x':{'channel':'X'}}
+    with TestClient(server.app) as client:
+        row=client.post('/api/population-table',json=spec).json()['rows'][0]
+        assert row['mean_x']==.5 and row['finite_x']==4
+        csv_row=next(csv.DictReader(io.StringIO(client.post('/api/export/population-table',json=spec).text)))
+        assert float(csv_row['mean_x'])==.5 and int(csv_row['finite_x'])==4
+        packed=client.post('/api/export/bundle?include_population_table=true&include_events=false',json=spec)
+        with zipfile.ZipFile(io.BytesIO(packed.content)) as archive:
+            assert next(csv.DictReader(io.StringIO(archive.read('all-populations.csv').decode('utf-8'))))==csv_row
