@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -53,8 +54,9 @@ assert row['count'] == row['finite_x'] == row['finite_y'] == 5000
 assert row['sha256'] == digest
 for axis, channel in [('x', 'GFP*-A'), ('y', 'FSC-A')]:
     values = independent[:, record.sample.get_channel_index(channel)]
-    assert math.isclose(row[f'mean_{axis}'], math.fsum(values) / len(values),
-                        rel_tol=1e-12, abs_tol=1e-12)
+    # Exact binary-input rational reference, independent of the runtime mean helper.
+    reference = float(sum((Fraction.from_float(float(v)) for v in values), Fraction()) / len(values))
+    assert math.isclose(row[f'mean_{axis}'], reference, rel_tol=1e-12, abs_tol=1e-12)
     assert row[f'median_{axis}'] == float(np.median(values))
 view = engine.view(ViewSpec(sample_id=uid, x=x, y=y, max_points=100))
 assert view['display_count'] == 100 and view['sample']['sha256'] == digest

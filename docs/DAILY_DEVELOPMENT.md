@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Independently reviewed full-event arithmetic-mean exports with finite X/Y denominators; compensated summation plus a bounded exact overflow fallback preserves cancellation residuals. Actual browser CSV/ZIP, a portable 65,536-event reference and the unchanged failed public-count qualification are recorded in the [16 December review](research/runs/2026-12-16-means-independent-review.md). Accepted source-label controls remain intact.
+
 - Added a checksum-pinned, permitted public Melody-labelled import reference with independent DATA/Time, event-order, mapping and statistics checks. It exposes a concrete embedded-matrix subset-channel limitation, now the next interoperability priority. The original public FlowJo count discrepancy remains unresolved.
 
 - Reconciled population-mean PR #31 with accepted source-label main #32, preserving both exports and the source-specific histogram label review. See the [16 December integration record](research/runs/2026-12-16-means-source-labels-integration.md). The running primary app remains preserved.

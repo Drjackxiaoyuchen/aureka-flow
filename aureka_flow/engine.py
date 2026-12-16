@@ -5,6 +5,7 @@ import hashlib
 import copy
 import io
 import json
+import math
 import platform
 import re
 import threading
@@ -12,6 +13,7 @@ import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
@@ -352,13 +354,21 @@ def finite_number(value):
 
 
 def _finite_axis_mean(values):
-    """Arithmetic mean of already finite values, without overflowing their sum."""
+    """Mean of finite binary64 coordinates, retaining cancellation residuals."""
     if not len(values):
         return None
-    scale = np.max(np.abs(values))
-    if scale == 0:
-        return 0.0
-    return finite_number(np.mean(values / scale) * scale)
+    try:
+        return finite_number(math.fsum(values) / len(values))
+    except OverflowError:
+        # A finite mean can have an overflowing sum (even an intermediate sum).
+        # Every finite binary64 value is an integer multiple of 2**-1074.
+        # Accumulate only one integer; do not allocate a Fraction per event or
+        # rescale away a tiny residual before large opposite values cancel.
+        total = 0
+        for value in values:
+            numerator, denominator = float(value).as_integer_ratio()
+            total += numerator << (1074 - (denominator.bit_length() - 1))
+        return float(Fraction(total, len(values) << 1074))
 
 
 class AnalysisEngine:
