@@ -46,3 +46,8 @@ Run `PYTHONPATH=. python examples/verify_histogram_batch.py` for an independent 
 
 
 `PYTHONPATH=. python examples/verify_fcs_preprocessing.py` writes temporary synthetic FCS bytes independently of the reader and checks gain/Time conversion, original masks/indices/hash, negative/nonfinite DATA and explicit metadata/Time-ambiguity rejection. It accepts no private input and does not qualify instrument exports. [Review and limits](../docs/research/runs/2026-12-14-preprocessing-independent-review.md).
+
+
+`PYTHONPATH=. python examples/verify_histogram_labels.py` checks source-specific histogram labels, X/Y detector identity and 90,000 synthetic events. Optional `--write-demo /new/directory` produces generated FCS only; `--package /path/to/download.zip` independently checks an actual synthetic SVG/PNG batch. [Browser setup and limits](../docs/HISTOGRAM_BATCH.md#source-specific-parameter-labels).
+
+`PYTHONPATH=. python examples/verify_melody_reference.py /path/210324_PBS1.fcs` checks the separately obtained, public CC BY 4.0 file from [Zenodo 5174952](https://zenodo.org/records/5174952). Verify the [manifest](../docs/research/fixtures/zenodo-5174952.json) before use. This read-only command checks exact source hashes, independent float32 DATA/Time conversion, all 5,000 event rows, detector/stain mapping, full-event means and explicit matrix handling. It emits a JSON evidence report to stdout and performs no download. The current embedded matrix is rejected because of subset-channel matching; passing import checks does not qualify compensation, hardware or FlowJo agreement. [Findings and limits](../docs/research/runs/2026-12-16-means-source-labels-integration.md).

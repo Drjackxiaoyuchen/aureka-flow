@@ -6,7 +6,13 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Added a checksum-pinned, permitted public Melody-labelled import reference with independent DATA/Time, event-order, mapping and statistics checks. It exposes a concrete embedded-matrix subset-channel limitation, now the next interoperability priority. The original public FlowJo count discrepancy remains unresolved.
+
+- Reconciled population-mean PR #31 with accepted source-label main #32, preserving both exports and the source-specific histogram label review. See the [16 December integration record](research/runs/2026-12-16-means-source-labels-integration.md). The running primary app remains preserved.
+
 - All-populations JSON/CSV and optional analysis-ZIP tables include finite-event arithmetic means, per-axis finite denominators and explicit selected-axis coordinate semantics. Existing columns/order, medians, counts, memberships and source hashes remain intact; no plot sampling or histogram bins determine the means. See the [statistics guide](POPULATION_STATISTICS.md) and [15 December record](research/runs/2026-12-15-population-means.md). The on-screen median table and selected-population comparison export retain their previous fields.
+
+- Source-bound histogram axis labels: mixed/blank stains use a detector-only overlay axis with per-source legends and a visible review notice; batch figures resolve their own exact source parameter on analytical X or Y. Literal Unicode/HTML characters, original detector IDs, full-event statistics and common ranges are preserved. See the [15 December evidence](research/runs/2026-12-15-source-labels.md) and `examples/verify_histogram_labels.py`. Analytical report templates remain next.
 
 - Independent preprocessing acceptance rejects ambiguous case-insensitive Time parameters before any silent last-column selection, preserves rejected-import session/gate state and CLI outputs, and adds a portable byte/arithmetic reference. Full batch/browser checks and the unchanged failed public-count qualification are recorded in the [14 December independent review](research/runs/2026-12-14-preprocessing-independent-review.md).
 

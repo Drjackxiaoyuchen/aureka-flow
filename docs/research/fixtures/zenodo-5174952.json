@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "record_url": "https://zenodo.org/records/5174952",
+  "record_api": "https://zenodo.org/api/records/5174952",
+  "doi": "10.5281/zenodo.5174952",
+  "title": "Riboswitch-inspired toehold riboregulators for gene regulation in Escherichia coli",
+  "creators": [
+    "Tianhe Wang",
+    "Friedrich Simmel"
+  ],
+  "publication_date": "2021-08-10",
+  "access_date": "2026-12-16",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "access_right": "open",
+  "file": {
+    "name": "210324_PBS1.fcs",
+    "url": "https://zenodo.org/api/records/5174952/files/210324_PBS1.fcs/content",
+    "size_bytes": 446030,
+    "record_checksum_md5": "1b2d202d65519a461a8f9bbafeb4c8e2",
+    "sha256": "151400b760cc854284db98313e3ad6ba38f2fa961d928fac9f947f0f37743f48"
+  },
+  "discovery": {
+    "repository": "https://github.com/robert-mcdermott/cytoweave",
+    "commit": "19d47bb9bfc3436836dcda56212a396f7d5c3ca4",
+    "path": "validation/sources.json",
+    "git_blob_sha1": "5e417599339a66a3acaf95ff3231fbabbda9799e"
+  },
+  "scope": "One public FCS3.1 file; source-reported FACSMelody / BD FACSChorus 1.1.19.0; import, event order, literal metadata and statistics reference only. No vendor workspace/counts, source compensation history, official validation of the reported software build or hardware compatibility qualification. Binary retained separately; not redistributed by this repository."
+}

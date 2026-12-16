@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#4200AC">
   <link rel="stylesheet" href="/static/brand.css">
   <link rel="stylesheet" href="/static/intake.css">
-  <link rel="stylesheet" href="/static/style.css?v=0.5.0-batch-20261213">
+  <link rel="stylesheet" href="/static/style.css?v=0.5.0-labels-20261215">
   <script src="/vendor/plotly.js" defer></script>
   <script src="/static/intake.js?v=zip-intake" defer></script>
   <script src="/static/gating.js?v=0.5.0-axis-integration-20261201" defer></script>
@@ -15,11 +15,12 @@
   <script src="/static/gate-editing.js?v=20261202" defer></script>
   <script src="/static/annotation-position.js?v=20261207" defer></script>
   <script src="/static/plot-export.js?v=20261213" defer></script>
-  <script src="/static/histogram-batch.js?v=20261213" defer></script>
+  <script src="/static/histogram-labels.js?v=20261215" defer></script>
+  <script src="/static/histogram-batch.js?v=20261215" defer></script>
   <script src="/static/annotation-list.js?v=20261211" defer></script>
   <script src="/static/figure-layout.js?v=20261208" defer></script>
   <script src="/static/figure-layout-ui.js?v=20261208" defer></script>
-  <script src="/static/app.js?v=0.5.0-batch-20261213" defer></script>
+  <script src="/static/app.js?v=0.5.0-labels-20261215" defer></script>
   <script src="/static/bd-workspace.js?v=1" defer></script>
   <script src="/static/experiment.js?v=0.5.0" defer></script>
 </head>
@@ -103,7 +104,7 @@
 <p id="batch-figures-summary" role="status"></p>
 <p>Uses this captured comparison, its full-event bins and the same visible X/Y ranges for every sample. Zero finite events produces a flat histogram when another sample has finite events. Missing or incompatible samples block the whole batch.</p>
 <p>The export title, note and all annotation slots are copied to every figure. Review their meaning for every sample. To change samples, gates, axes or formatting, go back and reopen the export review.</p>
-<div class="batch-review-table"><table><thead><tr><th>Sample</th><th>FCS SHA-256</th><th>Population events / error</th><th>Finite events</th></tr></thead><tbody id="batch-figures-rows"></tbody></table></div>
+<div class="batch-review-table"><table><thead><tr><th>Sample</th><th>FCS SHA-256</th><th>Histogram parameter</th><th>Population events / error</th><th>Finite events</th></tr></thead><tbody id="batch-figures-rows"></tbody></table></div>
 <p>ZIP contains 1–12 numbered SVG or PNG figures and batch-record.json, including the sample-to-filename mapping, source hashes, effective gates, compensation/transforms, bins, statistics and image hashes. Keep your FCS and project for replay. This review stays frozen if the workspace changes elsewhere.</p>
 <p id="batch-figures-error" role="alert"></p>
 <div class="table-actions"><button type="button" class="button primary" id="download-batch-figures">Download reviewed batch · ZIP</button><button type="button" class="button secondary" id="close-batch-figures">Back to export settings</button></div>

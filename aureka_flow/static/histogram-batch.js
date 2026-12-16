@@ -1,7 +1,7 @@
 /* Reviewed, bounded per-source figures from one full-event comparison snapshot. */
 (function(root){
   'use strict';
-  const P=root.AurekaPlotExport,enc=new TextEncoder(),maxBytes=32000000;
+  const P=root.AurekaPlotExport,L=root.AurekaHistogramLabels,enc=new TextEncoder(),maxBytes=32000000;
   function prepare(context,input){
     if(context?.record?.mode!=='overlay')throw Error('Open a comparison overlay before batching.');
     const settings=P.settings(input),record=context.record,calc=record.calculation;
@@ -11,6 +11,7 @@
     const errors=rows.filter(r=>r.error).map(r=>`${r.sample}: ${r.error}`);
     if(errors.length)throw Error('Resolve incompatible samples before batching: '+errors.join('; '));
     const normalization=record.display.normalization;
+    const labels=L.comparison(calc);
     if(!['counts','percent','modal'].includes(normalization))throw Error('Unsupported histogram normalization.');
     const axes=context.batch_axes;
     for(const key of ['xaxis','yaxis'])if(!Array.isArray(axes?.[key])||axes[key].length!==2||
@@ -33,6 +34,8 @@
       if(index&&JSON.stringify(h.x)!==JSON.stringify(histograms[0].x))throw Error('Batch histograms must share bin centers.');
       if(index&&JSON.stringify(h.edges)!==JSON.stringify(histograms[0].edges))throw Error('Batch histograms must share exact bin edges.');
       const graph={data:[P.copy(trace)],layout:P.copy(context.graph.layout)};
+      const histogram_parameter=L.parameter(source.source,calc.analysis[calc.analysis.histogram_axis]);
+      graph.layout.xaxis={...graph.layout.xaxis,title:{...graph.layout.xaxis?.title,text:L.plotlyText(histogram_parameter.axis_title)}};
       graph.layout.showlegend=false; // The per-sample caption already identifies its only trace.
       for(const key of ['xaxis','yaxis'])graph.layout[key]={...graph.layout[key],range:axes[key].slice(),autorange:false};
       const synthetic=source.source.origin?.startsWith('Synthetic demo');
@@ -42,11 +45,11 @@
         footer:`${calc.analysis.histogram_bins} common bins · ${normalization==='counts'?'event counts':normalization==='modal'?'peak = 100%':'area = 100% per finite sample'} · ${calc.analysis.compensation} · SHA-256 ${row.sha256.slice(0,16)}…${synthetic?' · synthetic signals':''}`};
       const figure=P.figure(graph,settings,caption);
       return {filename:`sample-${String(index+1).padStart(2,'0')}.${settings.format}`,source:P.copy(source),
-        statistics:P.copy(row),histogram:P.copy(h),figure};
+        histogram_parameter,statistics:P.copy(row),histogram:P.copy(h),figure};
     });
     const plan={schema:'aureka-flow-histogram-batch/v1',created_at:record.created_at,software:P.copy(record.software),
       snapshot_policy:'Reviewed rendered comparison; full-event bins/statistics and effective gates retained. No analytical replay or additional compensation.',
-      calculation:P.copy(calc),normalization,shared_axis_ranges:P.copy(axes),export_settings:settings,panels};
+      calculation:P.copy(calc),normalization,parameter_labels:labels,shared_axis_ranges:P.copy(axes),export_settings:settings,panels};
     if(enc.encode(JSON.stringify(plan)).length>8000000)throw Error('Batch calculation record exceeds 8 MB. Select fewer samples.');
     return plan;
   }
@@ -74,12 +77,13 @@
       for(const row of context.record.statistics){
         const tr=document.createElement('tr');
         const h=context.record.display.histograms.find(h=>h.sample_id===row.sample_id);
-        for(const value of [row.sample,row.sha256,row.error||String(row.count),h?String(h.finite_count):'Unavailable']){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+        let parameter='Unavailable';try{const calc=context.record.calculation,s=calc.sources.find(s=>s.source.id===row.sample_id);parameter=L.parameter(s?.source,calc.analysis[calc.analysis.histogram_axis]).axis_title;}catch(_){/* The preparation check below blocks missing identities. */}
+        for(const value of [row.sample,row.sha256,parameter,row.error||String(row.count),h?String(h.finite_count):'Unavailable']){const td=document.createElement('td');td.textContent=value;tr.append(td);}
         $('batch-figures-rows').append(tr);
       }
       try{
         plan=prepare(context,settings);const a=plan.shared_axis_ranges;
-        $('batch-figures-summary').textContent=`${plan.panels.length} ${settings.format.toUpperCase()} figures · ${plan.calculation.analysis.sample_group?'Group: '+plan.calculation.analysis.sample_group:'Custom checked selection'} · population: ${plan.calculation.analysis.population} · gate revision ${plan.calculation.gate_revision} · shared X [${a.xaxis.join(', ')}], Y [${a.yaxis.join(', ')}].`;
+        $('batch-figures-summary').textContent=`${plan.panels.length} ${settings.format.toUpperCase()} figures · ${plan.calculation.analysis.sample_group?'Group: '+plan.calculation.analysis.sample_group:'Custom checked selection'} · population: ${plan.calculation.analysis.population} · gate revision ${plan.calculation.gate_revision} · shared X [${a.xaxis.join(', ')}], Y [${a.yaxis.join(', ')}]. ${plan.parameter_labels.note}`;
       }catch(error){$('batch-figures-summary').textContent='Batch blocked; no samples will be silently skipped.';$('batch-figures-error').textContent=error.message;}
       $('plot-export-dialog').close();$('batch-figures-dialog').showModal();updateControls();
     }
