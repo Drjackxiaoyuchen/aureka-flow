@@ -70,6 +70,8 @@ Up to four text/arrow slots can be independently selected, edited, moved, hidden
 
 ## Useful future additions
 
+The [15 December population-statistics addition](POPULATION_STATISTICS.md) provides arithmetic means and explicit per-axis finite denominators in the all-populations JSON/CSV/ZIP table. Calculations use all finite selected event values after the selected preprocessing/compensation/axis transform; existing medians and fraction denominators are retained. [FlowJo's statistic definitions](https://docs.flowjo.com/flowjo/workspaces-and-samples/ws-statistics/ws-statdefinitions/), accessed 15 December 2026, describe mean/median and graph-space binning. Aureka does not reproduce that binning or claim vendor-equivalent means; no proprietary source or assets were copied.
+
 Boolean AND/OR/NOT of saved sibling populations is now implemented with nested references, editable operands, dependency-aware rename/delete/undo and full-event project/GatingML replay. See the [Boolean guide](BOOLEAN_GATES.md) for parent/denominator rules and limitations. [FlowJo Boolean Gates](https://docs.flowjo.com/flowjo/graphs-and-gating/advanced-gates/ws-boolean/) was a functional reference, accessed 25 November 2026; this does not claim FlowJo event-level agreement.
 
 1. **Extended Boolean workflows:** cross-parent combinations and optional generation of marker combinations need additional review and explicit scope rules.

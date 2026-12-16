@@ -44,7 +44,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Compensate | Choose source values, a compatible embedded FCS matrix or reviewed, hash-bound XML compensation, applied once. |
 | Organize sample groups | Save overlapping, hash-bound sample selections, apply them to comparisons, replace members and retain missing-source diagnostics. [Sample groups](docs/SAMPLE_GROUPS.md). |
 | Compare samples | Full-event histogram overlays with count/area/modal scaling, shared bins, lines/fills, legends and annotated PNG export. |
-| Report a gating tree | All samples × all saved populations, with counts, parent/total fractions, transformed medians, full paths and CSV download. |
+| Report a gating tree | All samples × all saved populations, with counts, parent/total fractions, transformed medians and full paths; CSV also includes arithmetic means and per-axis finite denominators. [Statistics guide](docs/POPULATION_STATISTICS.md). |
 | Review acquisition QC | Time/clock consistency, backward steps and non-finite detector counts; diagnostics do not remove events. |
 | Report an experiment | User-declared condition/replicate/batch metadata, comparability warnings and offline HTML/JSON/ZIP reports from exact saved gate membership. |
 | Run a reproducible batch | Explicit processing and sample manifests, source-bound external QC masks, fresh outputs and file-hash receipts via `aureka-flow-workflow`. |
