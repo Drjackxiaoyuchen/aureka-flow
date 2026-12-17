@@ -486,6 +486,13 @@ class AnalysisEngine:
     def strategy(self, gates=None, rec=None, overrides=None):
         gates = self.effective_gates(rec, gates, overrides)
         strategy = fk.GatingStrategy()
+        fcs_ref = "FCS"
+        if rec is not None and rec.sample.compensation is not None and any(g.compensation == "fcs" for g in gates):
+            # FlowKit's special FCS reference reparses against every inferred
+            # fluorescent parameter. Reuse our reviewed detector subset instead,
+            # and serialize that exact matrix for standalone GatingML replay.
+            fcs_ref = "Aureka_FCS"
+            strategy.add_comp_matrix(fcs_ref, rec.sample.compensation)
         if rec is not None and rec.xml_compensation is not None:
             strategy.add_comp_matrix("XML", rec.xml_compensation)
         paths = {"root": ("root",)}
@@ -521,7 +528,7 @@ class AnalysisEngine:
                     if limits == (None, None):
                         continue  # an unbounded axis is omitted from this range gate
                 dims.append(fk.Dimension(
-                    axis.channel, compensation_ref={"fcs": "FCS", "xml": "XML", "raw": "uncompensated"}[spec.compensation],
+                    axis.channel, compensation_ref={"fcs": fcs_ref, "xml": "XML", "raw": "uncompensated"}[spec.compensation],
                     transformation_ref=transform_id, range_min=limits[0], range_max=limits[1],
                 ))
             if spec.kind == "ellipse":

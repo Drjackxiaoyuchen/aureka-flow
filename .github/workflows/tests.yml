@@ -66,6 +66,7 @@ jobs:
       - run: python examples/verify_histogram_batch.py
       - run: python examples/verify_histogram_labels.py
       - run: python examples/verify_population_means.py
+      - run: python examples/verify_compensation_subsets.py
       - run: python -m aureka_flow workflow demo --output exports/workflow-demo
 
   container:
