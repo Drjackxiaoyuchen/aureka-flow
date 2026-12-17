@@ -348,6 +348,9 @@ def analyze_fcs(path, config, *, qc_mask=None):
     # evidence of processing performed before this FCS file was exported.
     result["samples"][0]["processing"]["source_compensation_state"] = "unverified"
     if embedded:
+        result["samples"][0]["processing"]["embedded_matrix_detectors"] = list(sample.compensation.detectors)
+        result["samples"][0]["processing"]["embedded_matrix_excluded_parameters"] = [
+            label for label in sample.pnn_labels if label not in sample.compensation.detectors]
         result["samples"][0]["processing"]["embedded_spillover_sha256"] = hashlib.sha256(spill.encode()).hexdigest()
         result["samples"][0]["processing"]["embedded_matrix_keyword_sha256"] = {
             key: hashlib.sha256(sample.metadata[key].encode()).hexdigest()
