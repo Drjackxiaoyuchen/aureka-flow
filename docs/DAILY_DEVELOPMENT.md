@@ -6,6 +6,8 @@ The dedicated local checkout was recovered from the verified GitHub main commit 
 
 ## Completed
 
+- Independent subset-compensation review adds closed-form gain/Time/literal-ID and native/API references, plus source-bound GatingML for multi-sample FCS-compensated ZIPs. Each source-specific XML reproduces its own full event mask; see the [17 December review](research/runs/2026-12-17-subset-compensation-review.md).
+
 - Explicit square spillover detector subsets now share one reviewed matrix across display, full-event gates, native analysis and source-specific GatingML. Exact identities/order, excluded parameters, raw/hash preservation and conflict rejection are retained. The public Melody-labelled identity matrix now reproduces source values; nonidentity and browser/replay evidence are separately synthetic. See the [17 December record](research/runs/2026-12-17-compensation-subsets.md).
 
 - Independently reviewed full-event arithmetic-mean exports with finite X/Y denominators; compensated summation plus a bounded exact overflow fallback preserves cancellation residuals. Actual browser CSV/ZIP, a portable 65,536-event reference and the unchanged failed public-count qualification are recorded in the [16 December review](research/runs/2026-12-16-means-independent-review.md). Accepted source-label controls remain intact.

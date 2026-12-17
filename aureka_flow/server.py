@@ -473,7 +473,8 @@ def export_bundle(spec: ComparisonSpec, request: Request, include_events: bool =
                 mapping = {}
                 gatingml_files = []
                 if engine.gates:
-                    per_sample = bool(engine.gate_overrides) or any(g.compensation == "xml" for g in engine.gates)
+                    per_sample = (bool(engine.gate_overrides) or any(g.compensation == "xml" for g in engine.gates)
+                                  or (len(spec.sample_ids) > 1 and any(g.compensation == "fcs" for g in engine.gates)))
                     ids = spec.sample_ids if per_sample else spec.sample_ids[:1]
                     for i, uid in enumerate(ids, 1):
                         xml, mapping = engine.gatingml(engine.record(uid))
@@ -495,7 +496,7 @@ def export_bundle(spec: ComparisonSpec, request: Request, include_events: bool =
                     "Original event indices are zero-based. Source hashes identify the FCS inputs.\n"
                     "Project JSON does not embed the FCS files. Keep the original sources.\n"
                     "GatingML is included only when saved gates exist; check gatingml_files in manifest.json.\n"
-                    "Sample overrides and XML-compensated strategies have source-specific GatingML files; match their hashes in the manifest.\n"
+                    "Sample overrides and XML/FCS-compensated multi-sample strategies have source-specific GatingML files; match their hashes in the manifest.\n"
                     "Project JSON retains shared defaults and sample overrides. Preserved source-workspace.xml is the original export.\n"
                     "The selected population and its saved parent determine the denominators.\n"
                     "If present, all-populations.csv includes every saved population; event CSVs use only the selected population.\n"
