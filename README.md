@@ -41,7 +41,7 @@ Upload FCS files, choose channels, drag rectangles or click polygon corners, the
 | Analyze expression × binding | Four threshold quadrants plus an overlapping Expression+ range population. |
 | Choose coordinates | Any FCS channel on X/Y, swap axes, independent Linear/Logicle/Asinh scales and manual display ranges with Auto/Zoom/Pan; each gate retains its own settings. [Axis controls](docs/AXIS_CONTROLS.md). |
 | Backgate a population | Inspect selected events over an ancestor on any dot-plot axes or a shared-bin histogram; counts and downloads keep the selected population. |
-| Compensate | Choose source values, a compatible embedded FCS matrix or reviewed, hash-bound XML compensation, applied once. |
+| Compensate | Choose source values, a compatible embedded FCS detector-subset matrix or reviewed, hash-bound XML compensation, applied once. |
 | Organize sample groups | Save overlapping, hash-bound sample selections, apply them to comparisons, replace members and retain missing-source diagnostics. [Sample groups](docs/SAMPLE_GROUPS.md). |
 | Compare samples | Full-event histogram overlays with count/area/modal scaling, shared bins, lines/fills, legends and annotated PNG export. |
 | Report a gating tree | All samples × all saved populations, with counts, parent/total fractions, transformed medians and full paths; CSV also includes arithmetic means and per-axis finite denominators. [Statistics guide](docs/POPULATION_STATISTICS.md). |
